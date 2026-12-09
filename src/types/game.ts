@@ -133,6 +133,10 @@ export const AVATAR_SKINS: AvatarSkinMeta[] = [
 
 export type CharacterId =
   | 'classic_runner'
+  | 'litvish_scholar'
+  | 'chasidic_rebbe'
+  | 'cheder_boy'
+  | 'haredi_gabai'
   | 'shadow_ninja'
   | 'cyber_bot'
   | 'astro_hover'
@@ -165,6 +169,58 @@ export const SPECIAL_CHARACTERS: CharacterMeta[] = [
     trimHex: '#0F172A',
     glowHex: '#38BDF8',
     helmetHex: '#FFFFFF',
+  },
+  {
+    id: 'cheder_boy',
+    name: 'ילד החיידר',
+    titleBadge: 'דמות חרדית',
+    animationLabel: 'ריצת ילדים נמרצת עם תיק מתנדנד',
+    description: 'כיפת קטיפה, פאות מתולתלות קופצות, שלייקעס וילקוט גדול על הגב',
+    price: 40,
+    primaryHex: '#F8FAFC',
+    accentHex: '#1E293B',
+    trimHex: '#0F172A',
+    glowHex: '#F59E0B',
+    helmetHex: '#09090B',
+  },
+  {
+    id: 'litvish_scholar',
+    name: 'הליטאי הממהר',
+    titleBadge: 'דמות חרדית',
+    animationLabel: 'ריצת פלפול עם נידנוד ראש וגמרא ביד',
+    description: 'מגבעת שחורה, משקפיים, חליפה ארוכה, ציציות מתנפנפות וכרך גמרא כבד',
+    price: 65,
+    primaryHex: '#111827',
+    accentHex: '#F8FAFC',
+    trimHex: '#09090B',
+    glowHex: '#D97706',
+    helmetHex: '#111827',
+  },
+  {
+    id: 'chasidic_rebbe',
+    name: 'החסיד הרוקד',
+    titleBadge: 'דמות חרדית',
+    animationLabel: 'דילוגי ריקוד חסידי מצד לצד',
+    description: 'שטריימל פרוותי רחב, קפוטה משי, גרטל חגור, זקן הדר ופאות מסולסלות',
+    price: 95,
+    primaryHex: '#09090B',
+    accentHex: '#F8FAFC',
+    trimHex: '#020617',
+    glowHex: '#B45309',
+    helmetHex: '#6B4423',
+  },
+  {
+    id: 'haredi_gabai',
+    name: 'הגבאי הממהר לשבת',
+    titleBadge: 'דמות חרדית',
+    animationLabel: 'אוחז בכובע ביד אחת ומשקשק בקופת הצדקה!',
+    description: 'כובע המבורג, משקפי קריאה, טלית קטן וקופת צדקה מצלצלת מזהב',
+    price: 125,
+    primaryHex: '#18181B',
+    accentHex: '#EAB308',
+    trimHex: '#09090B',
+    glowHex: '#FACC15',
+    helmetHex: '#18181B',
   },
   {
     id: 'shadow_ninja',

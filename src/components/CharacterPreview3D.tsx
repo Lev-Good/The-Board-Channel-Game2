@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createRunnerRig } from '../three/models';
+import {
+  applyCharacterStridePose,
+  createRunnerRig,
+  updateSecondaryCharacterProps,
+} from '../three/models';
 import { createChannelEmblemTexture, createContactShadowTexture } from '../three/textures';
 import { AvatarSkinId, CharacterId } from '../types/game';
 
@@ -221,67 +225,16 @@ export function CharacterPreview3D({
       rig.root.rotation.y = currentYaw;
 
       const cId = charRef.current;
-      let bounce = Math.abs(Math.sin(runPhase)) * 0.08;
-      let lean = -0.12;
-      let twist = 0;
-      let roll = 0;
-      let headTilt = 0;
+      const pose = applyCharacterStridePose(rig, cId, runPhase, elapsed, true);
 
-      if (cId === 'shadow_ninja') {
-        const phase = runPhase * 1.32;
-        lean = -0.4;
-        bounce = -0.04 + Math.abs(Math.sin(phase)) * 0.05;
-        const swing = Math.sin(phase) * 1.0;
-        rig.leftLeg.rotation.set(swing, 0, 0);
-        rig.rightLeg.rotation.set(-swing, 0, 0);
-        rig.leftArm.rotation.set(1.22 + Math.sin(phase) * 0.12, 0, -0.28);
-        rig.rightArm.rotation.set(1.22 - Math.sin(phase) * 0.12, 0, 0.28);
-      } else if (cId === 'cyber_bot') {
-        const mechWave = Math.tanh(Math.sin(runPhase * 0.9) * 3.5);
-        lean = -0.04;
-        bounce = Math.abs(mechWave) * 0.05;
-        twist = mechWave * 0.14;
-        headTilt = mechWave * 0.09;
-        rig.leftLeg.rotation.set(mechWave * 0.78, 0, 0);
-        rig.rightLeg.rotation.set(-mechWave * 0.78, 0, 0);
-        rig.leftArm.rotation.set(-mechWave * 0.95, 0, -0.18);
-        rig.rightArm.rotation.set(mechWave * 0.95, 0, 0.18);
-      } else if (cId === 'astro_hover') {
-        const hoverSway = Math.sin(runPhase * 0.5);
-        lean = -0.18;
-        bounce = 0.22 + Math.sin(elapsed * 4.4) * 0.08;
-        twist = hoverSway * 0.15;
-        roll = hoverSway * 0.11;
-        rig.leftLeg.rotation.set(-0.38 + hoverSway * 0.28, 0, -0.09);
-        rig.rightLeg.rotation.set(0.54 - hoverSway * 0.28, 0, 0.09);
-        rig.leftArm.rotation.set(-0.2 + Math.sin(elapsed * 3.8) * 0.15, 0, -0.8);
-        rig.rightArm.rotation.set(-0.2 - Math.sin(elapsed * 3.8) * 0.15, 0, 0.8);
-      } else if (cId === 'acrobat_hopper') {
-        const phase = runPhase * 1.1;
-        lean = -0.16;
-        bounce = Math.pow(Math.abs(Math.sin(phase)), 0.7) * 0.22;
-        twist = Math.sin(phase) * 0.12;
-        rig.leftLeg.rotation.set(Math.sin(phase) * 1.08 - 0.12, 0, 0);
-        rig.rightLeg.rotation.set(-Math.sin(phase) * 1.08 - 0.12, 0, 0);
-        rig.leftArm.rotation.set(-Math.sin(phase) * 1.2 - 0.25, 0, -0.18);
-        rig.rightArm.rotation.set(Math.sin(phase) * 1.2 - 0.25, 0, 0.18);
-      } else {
-        const swing = Math.sin(runPhase) * 0.85;
-        rig.leftLeg.rotation.set(swing, 0, 0);
-        rig.rightLeg.rotation.set(-swing, 0, 0);
-        rig.leftArm.rotation.set(-swing * 0.8, 0, -0.08);
-        rig.rightArm.rotation.set(swing * 0.8, 0, 0.08);
-      }
+      rig.bodyPivot.position.y = pose.bounce;
+      rig.bodyPivot.rotation.set(pose.lean, pose.twist, pose.roll);
+      rig.bodyPivot.scale.setScalar(rig.characterScale);
+      rig.headGroup.rotation.set(pose.headTiltX, 0, pose.headTiltZ);
 
-      rig.bodyPivot.position.y = bounce;
-      rig.bodyPivot.rotation.set(lean, twist, roll);
-      rig.headGroup.rotation.set(0, 0, headTilt);
-      rig.scarfGroup.rotation.x = Math.sin(elapsed * 12) * 0.16 + 0.05;
-      rig.astroHalo.rotation.z += dt * 2.6;
-      rig.leftWing.rotation.y = 0.34 + Math.sin(elapsed * 7) * 0.05;
-      rig.rightWing.rotation.y = -0.34 - Math.sin(elapsed * 7) * 0.05;
+      updateSecondaryCharacterProps(rig, cId, runPhase, elapsed, dt, 0);
 
-      const sScale = Math.max(0.45, 1 - Math.max(0, bounce) * 0.4);
+      const sScale = Math.max(0.45, 1 - Math.max(0, pose.bounce) * 0.4);
       contactShadow.scale.setScalar(sScale);
 
       renderer.render(scene, camera);

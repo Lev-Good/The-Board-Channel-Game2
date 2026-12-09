@@ -1,7 +1,10 @@
 import {
+  Backpack,
+  BookOpen,
   Bot,
   Check,
   Coins,
+  Crown,
   Eye,
   Flame,
   Magnet,
@@ -9,6 +12,7 @@ import {
   RotateCw,
   Shield,
   Shirt,
+  Smile,
   Sparkles,
   TrendingUp,
   User,
@@ -54,6 +58,14 @@ function CharacterIcon({ id }: { id: CharacterId }) {
   switch (id) {
     case 'classic_runner':
       return <User className="w-6 h-6 text-white drop-shadow-xs" />;
+    case 'cheder_boy':
+      return <Backpack className="w-6 h-6 text-slate-900 drop-shadow-xs" />;
+    case 'litvish_scholar':
+      return <BookOpen className="w-6 h-6 text-white drop-shadow-xs" />;
+    case 'chasidic_rebbe':
+      return <Crown className="w-6 h-6 text-amber-300 drop-shadow-xs" />;
+    case 'haredi_gabai':
+      return <Smile className="w-6 h-6 text-amber-300 drop-shadow-xs" />;
     case 'shadow_ninja':
       return <Flame className="w-6 h-6 text-white drop-shadow-xs" />;
     case 'cyber_bot':
@@ -246,7 +258,11 @@ export function AvatarShopModal({
                               <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
                                 {char.name}
                               </h3>
-                              <span className="text-[11px] font-semibold text-violet-700">
+                              <span
+                                className={`text-[11px] font-semibold ${
+                                  char.titleBadge === 'דמות חרדית' ? 'text-amber-700' : 'text-violet-700'
+                                }`}
+                              >
                                 {char.titleBadge}
                               </span>
                               {isPreviewed && !isEquipped && (

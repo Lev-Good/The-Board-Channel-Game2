@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  applyCharacterStridePose,
   createBarrierModel,
   createBillboardModel,
   createBoostPadModel,
@@ -16,6 +17,7 @@ import {
   createRunnerRig,
   createStarModel,
   createVideoGemModel,
+  updateSecondaryCharacterProps,
 } from '../three/models';
 import {
   createBillboardTexture,
@@ -2508,64 +2510,32 @@ export function GameCanvas({
           let charLean = isTurbo ? -0.18 : -0.12;
           let charTwist = 0;
           let charRoll = 0;
-          let charHeadTilt = 0;
+          let charHeadTiltX = 0;
+          let charHeadTiltZ = 0;
 
           if (isTurbo) {
             charBounce = 0.12 + Math.sin(sim.time * 11) * 0.045;
           } else if (isNormalGroundStride) {
-            if (charId === 'shadow_ninja') {
-              const phase = sim.runPhase * 1.38;
-              charLean = -0.44;
-              charBounce = -0.06 + Math.abs(Math.sin(phase)) * 0.05;
-              const swing = Math.sin(phase) * 1.04;
-              runner.leftLeg.rotation.set(swing, 0, 0);
-              runner.rightLeg.rotation.set(-swing, 0, 0);
-              runner.leftArm.rotation.set(1.22 + Math.sin(phase) * 0.12, 0, -0.28);
-              runner.rightArm.rotation.set(1.22 - Math.sin(phase) * 0.12, 0, 0.28);
-            } else if (charId === 'cyber_bot') {
-              const mechWave = Math.tanh(Math.sin(sim.runPhase * 0.92) * 3.5);
-              charLean = -0.04;
-              charBounce = Math.abs(mechWave) * 0.055;
-              charTwist = mechWave * 0.14;
-              charHeadTilt = mechWave * 0.09;
-              runner.leftLeg.rotation.set(mechWave * 0.78, 0, 0);
-              runner.rightLeg.rotation.set(-mechWave * 0.78, 0, 0);
-              runner.leftArm.rotation.set(-mechWave * 0.95, 0, -0.18);
-              runner.rightArm.rotation.set(mechWave * 0.95, 0, 0.18);
-            } else if (charId === 'astro_hover') {
-              const hoverSway = Math.sin(sim.runPhase * 0.52);
-              charLean = -0.2;
-              charBounce = 0.24 + Math.sin(sim.time * 4.5) * 0.085;
-              charTwist = hoverSway * 0.15;
-              charRoll = hoverSway * 0.11;
-              runner.leftLeg.rotation.set(-0.38 + hoverSway * 0.3, 0, -0.09);
-              runner.rightLeg.rotation.set(0.55 - hoverSway * 0.3, 0, 0.09);
-              runner.leftArm.rotation.set(-0.2 + Math.sin(sim.time * 3.8) * 0.16, 0, -0.82);
-              runner.rightArm.rotation.set(-0.2 - Math.sin(sim.time * 3.8) * 0.16, 0, 0.82);
-            } else if (charId === 'acrobat_hopper') {
-              const phase = sim.runPhase * 1.12;
-              charLean = -0.18;
-              charBounce = Math.pow(Math.abs(Math.sin(phase)), 0.7) * 0.23;
-              charTwist = Math.sin(phase) * 0.12;
-              runner.leftLeg.rotation.set(Math.sin(phase) * 1.12 - 0.14, 0, 0);
-              runner.rightLeg.rotation.set(-Math.sin(phase) * 1.12 - 0.14, 0, 0);
-              runner.leftArm.rotation.set(-Math.sin(phase) * 1.25 - 0.25, 0, -0.18);
-              runner.rightArm.rotation.set(Math.sin(phase) * 1.25 - 0.25, 0, 0.18);
-            } else {
-              const swing = Math.sin(sim.runPhase) * 0.85;
-              runner.leftLeg.rotation.set(swing, 0, 0);
-              runner.rightLeg.rotation.set(-swing, 0, 0);
-              runner.leftArm.rotation.set(-swing * 0.8, 0, -0.08);
-              runner.rightArm.rotation.set(swing * 0.8, 0, 0.08);
-            }
+            const pose = applyCharacterStridePose(runner, charId, sim.runPhase, sim.time, true);
+            charBounce = pose.bounce;
+            charLean = pose.lean;
+            charTwist = pose.twist;
+            charRoll = pose.roll;
+            charHeadTiltX = pose.headTiltX;
+            charHeadTiltZ = pose.headTiltZ;
           }
 
+          const cs = runner.characterScale;
           runner.bodyPivot.position.y = charBounce + cuteBounce;
           runner.bodyPivot.rotation.x = charLean - sim.flipAngle;
           runner.bodyPivot.rotation.y = sim.bodyYaw + charTwist;
           runner.bodyPivot.rotation.z = sim.bankAngle + charRoll;
-          runner.headGroup.rotation.set(0, sim.headYaw, headTiltZ + charHeadTilt);
-          runner.bodyPivot.scale.set(1 / Math.sqrt(sim.squashY), sim.squashY, 1 / Math.sqrt(sim.squashY));
+          runner.headGroup.rotation.set(charHeadTiltX, sim.headYaw, headTiltZ + charHeadTiltZ);
+          runner.bodyPivot.scale.set(
+            cs / Math.sqrt(sim.squashY),
+            cs * sim.squashY,
+            cs / Math.sqrt(sim.squashY)
+          );
 
           if (isPlaying && sim.introTimer > 0.55) {
             const swing = Math.sin(sim.runPhase) * 0.7;
@@ -2598,10 +2568,18 @@ export function GameCanvas({
           }
         }
 
-        // Scarf, Astro Halo & Jetpack Wing Dynamic Motion
-        runner.scarfGroup.rotation.x = Math.sin(sim.time * 14) * 0.16 + (sim.grounded ? 0.05 : -0.2);
-        runner.scarfGroup.rotation.y = -sim.bankAngle * 0.9 + Math.cos(sim.time * 10) * 0.08;
-        runner.astroHalo.rotation.z += dt * 2.6;
+        // Dynamic Secondary Motion: Scarf, Payot, Tzitzit, Coat Flaps, Backpack, Hat & Jetpack Wings
+        updateSecondaryCharacterProps(
+          runner,
+          selectedCharacterRef.current,
+          sim.runPhase,
+          sim.time,
+          dt,
+          sim.bankAngle
+        );
+        if (!sim.grounded) {
+          runner.scarfGroup.rotation.x -= 0.22;
+        }
         const wingSweep = isTurbo ? 0.38 : 0.12 + Math.sin(sim.time * 8) * 0.04;
         runner.leftWing.rotation.y = 0.25 + wingSweep;
         runner.rightWing.rotation.y = -0.25 - wingSweep;
