@@ -1,0 +1,8 @@
+{
+  "name": "מרוץ ערוץ הלוח",
+  "description": "משחק ריצה ומכשולים מהיר בסגנון מובייל לקידום ערוץ הלוח — אספו תכנים והפעילו כוחות-על עם לוגו הערוץ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
