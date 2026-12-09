@@ -105,6 +105,33 @@
   }
 }
 
+@keyframes floatScoreUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.76);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1.08);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -44px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -68px) scale(0.92);
+  }
+}
+
+.safe-pt {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glossy-btn {
     transition: none;

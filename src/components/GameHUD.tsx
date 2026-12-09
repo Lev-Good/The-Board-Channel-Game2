@@ -7,8 +7,10 @@ import {
   Coins,
   Crosshair,
   Flame,
+  Hand,
   Heart,
   Magnet,
+  Music,
   Pause,
   Play,
   Shield,
@@ -18,17 +20,28 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { ChannelConfig, POWER_UP_META, PowerUpBannerEvent, PowerUpType, RunStats } from '../types/game';
+import {
+  ChannelConfig,
+  FloatingPopupEvent,
+  POWER_UP_META,
+  PowerUpBannerEvent,
+  PowerUpType,
+  RunStats,
+} from '../types/game';
 import { ChannelLogo } from './ChannelLogo';
 
 interface GameHUDProps {
   stats: RunStats;
   isPaused: boolean;
   isMuted: boolean;
+  isMusicMuted: boolean;
   channelConfig: ChannelConfig;
   banner: PowerUpBannerEvent | null;
+  floatingPopups: FloatingPopupEvent[];
+  showTutorial: boolean;
   onTogglePause: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onMoveLeft: () => void;
   onMoveRight: () => void;
   onJump: () => void;
@@ -53,18 +66,84 @@ export function GameHUD({
   stats,
   isPaused,
   isMuted,
+  isMusicMuted,
   channelConfig,
   banner,
+  floatingPopups,
+  showTutorial,
   onTogglePause,
   onToggleMute,
+  onToggleMusic,
   onMoveLeft,
   onMoveRight,
   onJump,
   onSlideStart,
   onSlideEnd,
 }: GameHUDProps) {
+  const rushIntensity = stats.rushIntensity ?? 0;
+  const speedVignetteOpacity =
+    rushIntensity > 0.35 ? Math.min(0.62, ((rushIntensity - 0.35) / 0.65) * 0.62) : 0;
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5">
+    <>
+      {/* Dynamic Speed / Boost Peripheral Vignette */}
+      {speedVignetteOpacity > 0.02 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 transition-opacity duration-150"
+          style={{
+            opacity: speedVignetteOpacity,
+            background: stats.chase?.active
+              ? 'radial-gradient(ellipse at center, transparent 58%, rgba(225, 29, 72, 0.36) 100%)'
+              : (stats.smashModeRemaining ?? 0) > 0
+                ? 'radial-gradient(ellipse at center, transparent 56%, rgba(249, 115, 22, 0.42) 100%)'
+                : 'radial-gradient(ellipse at center, transparent 60%, rgba(14, 165, 233, 0.34) 100%)',
+          }}
+        />
+      )}
+
+      {/* 3D->2D Floating Score & Action Popups */}
+      {floatingPopups.length > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-25 overflow-hidden"
+        >
+          {floatingPopups.map((popup) => {
+            const toneStyle =
+              popup.tone === 'gold'
+                ? 'bg-amber-400 text-slate-950 border-amber-200'
+                : popup.tone === 'emerald'
+                  ? 'bg-emerald-500 text-white border-emerald-300'
+                  : popup.tone === 'coral'
+                    ? 'bg-orange-500 text-white border-orange-300'
+                    : popup.tone === 'rose'
+                      ? 'bg-rose-600 text-white border-rose-300'
+                      : 'bg-sky-500 text-white border-sky-300';
+            return (
+              <div
+                key={popup.id}
+                style={{ left: `${popup.xPct}%`, top: `${popup.yPct}%` }}
+                className="absolute animate-[floatScoreUp_900ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
+              >
+                <div
+                  className={`rounded-xl border px-2.5 py-1 shadow-lg text-center whitespace-nowrap ${toneStyle}`}
+                >
+                  <div className="font-display font-extrabold text-xs sm:text-sm leading-none">
+                    {popup.text}
+                  </div>
+                  {popup.subtext && (
+                    <div className="text-[10px] font-bold opacity-90 leading-tight mt-0.5">
+                      {popup.subtext}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-3 sm:px-5 safe-pt safe-pb">
       {/* Top Bar HUD */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3">
@@ -156,14 +235,35 @@ export function GameHUD({
           </div>
 
           {/* Action Controls */}
-          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleMusic}
+              aria-label={isMusicMuted ? 'הפעל מוזיקת רקע' : 'השתק מוזיקת רקע'}
+              title={isMusicMuted ? 'הפעל מוזיקה' : 'השתק מוזיקה'}
+              className={`glossy-btn relative flex items-center justify-center w-11 h-11 rounded-2xl shadow-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+                isMusicMuted || isMuted
+                  ? 'bg-slate-200/95 text-slate-400 border-white'
+                  : 'bg-white/95 text-sky-600 hover:bg-white border-white'
+              }`}
+            >
+              <Music className="w-5 h-5" />
+              {(isMusicMuted || isMuted) && (
+                <span
+                  aria-hidden="true"
+                  className="absolute w-7 h-0.5 bg-rose-500 rotate-45 rounded-full"
+                />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={isMuted ? 'בטל השתקה' : 'השתק צלילים'}
+              aria-label={isMuted ? 'בטל השתקת צלילים' : 'השתק צלילים'}
+              title={isMuted ? 'הפעל צלילים' : 'השתק צלילים'}
               className="glossy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-white/95 text-slate-700 hover:bg-white shadow-md border border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
             >
-              {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              {isMuted ? <VolumeX className="w-5 h-5 text-rose-500" /> : <Volume2 className="w-5 h-5" />}
             </button>
 
             <button
@@ -355,64 +455,80 @@ export function GameHUD({
         </div>
       </div>
 
-      {/* Mobile / Touch 3D Controls Dock (explicit LTR layout for spatial Left/Right lanes) */}
-      <div dir="ltr" className="flex items-end justify-between gap-3 lg:hidden pb-1">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="זוז שמאלה"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onMoveLeft();
-            }}
-            className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
-          >
-            <ArrowLeft className="w-6 h-6" />
-          </button>
+      {/* First-Run Interactive Gesture Tutorial */}
+      <div className="flex flex-col gap-2">
+        {showTutorial && !isPaused && (
+          <div className="mx-auto max-w-md rounded-2xl bg-slate-950/88 text-white px-4 py-2.5 shadow-xl border border-white/15 animate-[fadeIn_180ms_ease-out]">
+            <div className="flex items-center justify-center gap-2 text-xs sm:text-sm font-display font-bold text-amber-300">
+              <Hand className="w-4 h-4 shrink-0" />
+              <span>החליקו על המסך או השתמשו בחצים</span>
+            </div>
+            <div className="mt-1 text-[11px] text-slate-200 text-center">
+              שמאל / ימין למעבר נתיב · למעלה לקפיצה · למטה להחלקה מתחת לגשרים
+            </div>
+          </div>
+        )}
 
-          <button
-            type="button"
-            aria-label="זוז ימינה"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onMoveRight();
-            }}
-            className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
-          >
-            <ArrowRight className="w-6 h-6" />
-          </button>
-        </div>
+        {/* Mobile / Touch 3D Controls Dock (explicit LTR layout for spatial Left/Right lanes) */}
+        <div dir="ltr" className="flex items-end justify-between gap-3 lg:hidden pb-1">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="זוז שמאלה"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onMoveLeft();
+              }}
+              className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
+            >
+              <ArrowLeft className="w-6 h-6" />
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="החלקה"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSlideStart();
-            }}
-            onPointerUp={onSlideEnd}
-            onPointerLeave={onSlideEnd}
-            onPointerCancel={onSlideEnd}
-            className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
-          >
-            <ArrowDown className="w-6 h-6" />
-          </button>
+            <button
+              type="button"
+              aria-label="זוז ימינה"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onMoveRight();
+              }}
+              className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
+            >
+              <ArrowRight className="w-6 h-6" />
+            </button>
+          </div>
 
-          <button
-            type="button"
-            aria-label="קפיצה"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onJump();
-            }}
-            className="pointer-events-auto glossy-btn flex items-center justify-center gap-1.5 min-h-[56px] px-5 rounded-2xl bg-orange-500 text-white font-display font-bold text-base shadow-lg border-b-4 border-orange-700 select-none whitespace-nowrap shrink-0"
-          >
-            <ArrowUp className="w-5 h-5" />
-            <span>קפיצה</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="החלקה"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onSlideStart();
+              }}
+              onPointerUp={onSlideEnd}
+              onPointerLeave={onSlideEnd}
+              onPointerCancel={onSlideEnd}
+              className="pointer-events-auto glossy-btn flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900/88 text-white shadow-lg border border-white/25 select-none"
+            >
+              <ArrowDown className="w-6 h-6" />
+            </button>
+
+            <button
+              type="button"
+              aria-label="קפיצה"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onJump();
+              }}
+              className="pointer-events-auto glossy-btn flex items-center justify-center gap-1.5 min-h-[56px] px-5 rounded-2xl bg-orange-500 text-white font-display font-bold text-base shadow-lg border-b-4 border-orange-700 select-none whitespace-nowrap shrink-0"
+            >
+              <ArrowUp className="w-5 h-5" />
+              <span>קפיצה</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
+    </>
   );
 }

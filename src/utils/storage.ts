@@ -14,6 +14,8 @@ import {
 const SCORES_KEY = 'arutz_haluach_runner_scores_v1';
 const CONFIG_KEY = 'arutz_haluach_runner_channel_v1';
 const MUTE_KEY = 'arutz_haluach_runner_muted_v1';
+const MUSIC_MUTE_KEY = 'arutz_haluach_runner_music_muted_v1';
+const TUTORIAL_KEY = 'arutz_haluach_runner_tutorial_seen_v1';
 const PROGRESSION_KEY = 'arutz_haluach_runner_progression_v1';
 
 export const DEFAULT_CHANNEL_CONFIG: ChannelConfig = CHANNEL_DEFAULTS;
@@ -195,6 +197,38 @@ export function loadMuted(): boolean {
 export function saveMuted(muted: boolean): void {
   try {
     localStorage.setItem(MUTE_KEY, muted ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadMusicMuted(): boolean {
+  try {
+    return localStorage.getItem(MUSIC_MUTE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMusicMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(MUSIC_MUTE_KEY, muted ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadTutorialSeen(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTutorialSeen(): void {
+  try {
+    localStorage.setItem(TUTORIAL_KEY, 'true');
   } catch {
     // Ignore storage errors
   }

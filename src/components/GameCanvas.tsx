@@ -31,6 +31,7 @@ import {
   ChannelConfig,
   CharacterId,
   ChaseStatus,
+  FloatingPopupEvent,
   GAME_STAGES,
   GameState,
   MAX_LIVES,
@@ -61,6 +62,8 @@ interface GameCanvasProps {
   controllerRef: React.MutableRefObject<GameControllerRef | null>;
   onStatsUpdate: (stats: RunStats) => void;
   onPowerUpBanner: (event: PowerUpBannerEvent) => void;
+  onFloatingPopup?: (popup: FloatingPopupEvent) => void;
+  onControlAction?: () => void;
   onStageUnlocked: (stage: number) => void;
   onEndingStart: (finalStats: RunStats) => void;
   onGameOver: (finalStats: RunStats) => void;
@@ -159,6 +162,8 @@ export function GameCanvas({
   controllerRef,
   onStatsUpdate,
   onPowerUpBanner,
+  onFloatingPopup,
+  onControlAction,
   onStageUnlocked,
   onEndingStart,
   onGameOver,
@@ -183,6 +188,8 @@ export function GameCanvas({
   const callbacksRef = useRef({
     onStatsUpdate,
     onPowerUpBanner,
+    onFloatingPopup,
+    onControlAction,
     onStageUnlocked,
     onEndingStart,
     onGameOver,
@@ -193,12 +200,14 @@ export function GameCanvas({
     callbacksRef.current = {
       onStatsUpdate,
       onPowerUpBanner,
+      onFloatingPopup,
+      onControlAction,
       onStageUnlocked,
       onEndingStart,
       onGameOver,
       onTogglePause,
     };
-  }, [onStatsUpdate, onPowerUpBanner, onStageUnlocked, onEndingStart, onGameOver, onTogglePause]);
+  }, [onStatsUpdate, onPowerUpBanner, onFloatingPopup, onControlAction, onStageUnlocked, onEndingStart, onGameOver, onTogglePause]);
 
   useEffect(() => {
     gameStateRef.current = gameState;
@@ -482,8 +491,24 @@ export function GameCanvas({
       })
     );
     contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.y = 0.02;
+    contactShadow.position.y = 0.025;
     scene.add(contactShadow);
+
+    const landingReticleMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const landingReticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.58, 28),
+      landingReticleMat
+    );
+    landingReticle.rotation.x = -Math.PI / 2;
+    landingReticle.position.y = 0.032;
+    landingReticle.visible = false;
+    scene.add(landingReticle);
 
     // 7. Pre-allocated 3D FX Pools (Particles, Debris Shards, Shockwave Rings, Speed Lines, Magnet Beams)
     const particlePool: Particle3D[] = [];
@@ -696,6 +721,9 @@ export function GameCanvas({
       powerUpTimer: 4.5,
       nextPowerUpIdx: 0,
       bannerSeq: 1,
+      popupSeq: 1,
+      lastTokenPopupTime: 0,
+      currentSurfaceY: 0,
       hudTimer: 0,
       shakeTime: 0,
       shakeMaxTime: 0.4,
@@ -785,6 +813,28 @@ export function GameCanvas({
       sim.shakeMaxTime = Math.max(sim.shakeMaxTime, duration);
       sim.shakeStrength = Math.max(sim.shakeStrength, strength);
       sim.impactFovKick = Math.max(sim.impactFovKick, fovKick);
+    };
+
+    const emitFloatingPopup = (
+      wx: number,
+      wy: number,
+      wz: number,
+      text: string,
+      tone: FloatingPopupEvent['tone'],
+      subtext?: string
+    ) => {
+      if (!callbacksRef.current.onFloatingPopup) return;
+      _vecA.set(wx, wy, wz).project(camera);
+      const xPct = THREE.MathUtils.clamp((_vecA.x * 0.5 + 0.5) * 100, 14, 86);
+      const yPct = THREE.MathUtils.clamp((-_vecA.y * 0.5 + 0.5) * 100, 18, 72);
+      callbacksRef.current.onFloatingPopup({
+        id: sim.popupSeq++,
+        text,
+        subtext,
+        xPct,
+        yPct,
+        tone,
+      });
     };
 
     const clearDynamicEntities = () => {
@@ -975,6 +1025,8 @@ export function GameCanvas({
     // 9. Controls
     const moveLeft = () => {
       if (gameStateRef.current !== 'PLAYING') return;
+      arcadeAudio.unlock();
+      callbacksRef.current.onControlAction?.();
       if (sim.lane > -1) {
         sim.lane -= 1;
         arcadeAudio.playClick();
@@ -983,6 +1035,8 @@ export function GameCanvas({
 
     const moveRight = () => {
       if (gameStateRef.current !== 'PLAYING') return;
+      arcadeAudio.unlock();
+      callbacksRef.current.onControlAction?.();
       if (sim.lane < 1) {
         sim.lane += 1;
         arcadeAudio.playClick();
@@ -991,6 +1045,8 @@ export function GameCanvas({
 
     const jump = () => {
       if (gameStateRef.current !== 'PLAYING') return;
+      arcadeAudio.unlock();
+      callbacksRef.current.onControlAction?.();
       if (sim.grounded) {
         sim.slideTimer = 0;
         sim.slideHeld = false;
@@ -1016,6 +1072,8 @@ export function GameCanvas({
 
     const slideStart = () => {
       if (gameStateRef.current !== 'PLAYING') return;
+      arcadeAudio.unlock();
+      callbacksRef.current.onControlAction?.();
       sim.slideHeld = true;
       if (!sim.grounded) {
         sim.vy = Math.min(sim.vy, -18);
@@ -1068,24 +1126,33 @@ export function GameCanvas({
       if (e.code === 'ArrowDown' || e.code === 'KeyS') slideEnd();
     };
 
-    // Touch Swipes on 3D Canvas
+    // Fluid Multi-Swipe Touch Engine on 3D Canvas (supports chaining swipes without lifting finger)
     let touchStartX = 0;
     let touchStartY = 0;
-    let touchHandled = false;
+    let touchAnySwipe = false;
+    let lastSwipeTime = 0;
 
     const onTouchStart = (e: TouchEvent) => {
       if (gameStateRef.current !== 'PLAYING' || e.touches.length === 0) return;
+      arcadeAudio.unlock();
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
-      touchHandled = false;
+      touchAnySwipe = false;
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (gameStateRef.current !== 'PLAYING' || touchHandled || e.touches.length === 0) return;
-      const dx = e.touches[0].clientX - touchStartX;
-      const dy = e.touches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 26 || Math.abs(dy) > 26) {
-        touchHandled = true;
+      if (gameStateRef.current !== 'PLAYING' || e.touches.length === 0) return;
+      const now = performance.now();
+      if (now - lastSwipeTime < 110) return;
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      const dx = curX - touchStartX;
+      const dy = curY - touchStartY;
+      if (Math.abs(dx) > 22 || Math.abs(dy) > 22) {
+        touchAnySwipe = true;
+        lastSwipeTime = now;
+        touchStartX = curX;
+        touchStartY = curY;
         if (Math.abs(dx) > Math.abs(dy)) {
           if (dx < 0) moveLeft();
           else moveRight();
@@ -1098,7 +1165,7 @@ export function GameCanvas({
 
     const onTouchEnd = () => {
       if (gameStateRef.current !== 'PLAYING') return;
-      if (!touchHandled) jump();
+      if (!touchAnySwipe) jump();
       slideEnd();
     };
 
@@ -1323,6 +1390,15 @@ export function GameCanvas({
           duration: Math.max(remaining, getPowerUpDuration(type)),
         });
       });
+      const isTurboNow = sim.activePowerUps.has('turbo');
+      const hasDashNow = sim.dashBoostTimer > 0;
+      const isSmashNow = sim.smashModeTimer > 0;
+      const rushIntensity = isTurboNow
+        ? 1
+        : hasDashNow || isSmashNow
+          ? 0.78
+          : Math.min(0.65, Math.max(0, (sim.speed - 25) / 16));
+
       callbacksRef.current.onStatsUpdate({
         score: Math.floor(sim.score),
         distance: Math.floor(sim.distance),
@@ -1343,6 +1419,7 @@ export function GameCanvas({
         smashCount: sim.smashCount,
         totalSmashesInRun: sim.totalSmashesInRun,
         bossesDefeatedInRun: sim.bossesDefeatedInRun,
+        rushIntensity,
       });
     };
 
@@ -1614,6 +1691,7 @@ export function GameCanvas({
               }
             }
           }
+          sim.currentSurfaceY = surfaceY;
 
           if (isTurbo) {
             sim.playerY = THREE.MathUtils.damp(sim.playerY, 1.55, 8, dt);
@@ -1906,8 +1984,10 @@ export function GameCanvas({
                   } else {
                     // Cleanly dodged laser lock-on!
                     sim.chaseGap = Math.min(100, sim.chaseGap + 8);
-                    sim.score += Math.round(75 * mult);
+                    const dodgePts = Math.round(75 * mult);
+                    sim.score += dodgePts;
                     spawnBurst(sim.playerX, sim.playerY + 0.9, 0, '#38BDF8', 12);
+                    emitFloatingPopup(sim.playerX, sim.playerY + 1.9, 0, `+${dodgePts}`, 'sky', 'התחמקות!');
                   }
 
                   sim.chaseTargetLane = null;
@@ -2000,7 +2080,11 @@ export function GameCanvas({
                 sim.dashBoostTimer = 1.1;
                 sim.impactFovKick = Math.max(sim.impactFovKick, 4.8);
                 if (!isSmashMode) {
-                  sim.score += Math.round(80 * mult);
+                  const boostPts = Math.round(80 * mult);
+                  sim.score += boostPts;
+                  emitFloatingPopup(col.x, 1.5, 0, `+${boostPts}`, 'emerald', 'בוסט!');
+                } else {
+                  emitFloatingPopup(col.x, 1.5, 0, 'בוסט!', 'emerald');
                 }
                 sim.happyFaceTimer = 1.2;
                 arcadeAudio.playBoostPad();
@@ -2030,7 +2114,11 @@ export function GameCanvas({
                   sim.activePowerUps.set(col.powerUpType, duration);
                   sim.powerUpsUsed += 1;
                   if (!isSmashMode) {
-                    sim.score += 100 * mult;
+                    const pPts = Math.round(100 * mult);
+                    sim.score += pPts;
+                    emitFloatingPopup(col.x, col.y + 0.9, 0, meta.title, 'sky', `+${pPts}`);
+                  } else {
+                    emitFloatingPopup(col.x, col.y + 0.9, 0, meta.title, 'sky');
                   }
                   arcadeAudio.playPowerUp();
                   spawnBurst(col.x, col.y, col.z, meta.color, 22);
@@ -2053,13 +2141,28 @@ export function GameCanvas({
                   sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
                   sim.comboTimer = 2.4;
                   const comboBonus = Math.min(50, Math.floor(sim.combo / 4) * 5);
+                  const ptsEarned = Math.round((base + comboBonus) * mult);
                   if (!isSmashMode) {
-                    sim.score += (base + comboBonus) * mult;
+                    sim.score += ptsEarned;
                   }
                   sim.tokensCollected += 1;
                   arcadeAudio.playToken(sim.combo);
                   const burstCol = col.kind === 'video' ? '#FF5A36' : col.kind === 'star' ? '#10B981' : '#F59E0B';
                   spawnBurst(col.x, col.y, col.z, burstCol, 9);
+
+                  if (!isSmashMode && (sim.combo > 0 && sim.combo % 5 === 0 || col.kind !== 'coin' || sim.time - sim.lastTokenPopupTime > 0.24)) {
+                    sim.lastTokenPopupTime = sim.time;
+                    const tone: FloatingPopupEvent['tone'] =
+                      col.kind === 'star' ? 'emerald' : col.kind === 'video' ? 'coral' : 'gold';
+                    emitFloatingPopup(
+                      col.x,
+                      col.y + 0.7,
+                      0,
+                      `+${ptsEarned}`,
+                      tone,
+                      sim.combo >= 5 && sim.combo % 5 === 0 ? `קומבו ×${sim.combo}!` : undefined
+                    );
+                  }
                 }
                 scene.remove(col.mesh);
                 collectibles.splice(i, 1);
@@ -2124,29 +2227,34 @@ export function GameCanvas({
                 spawnObstacleDebris(obs.kind, obs.x, impactY, obs.z, 1.35);
                 spawnBurst(obs.x, impactY, obs.z, '#F59E0B', 22);
                 spawnShockwave(obs.x, 0.35, obs.z, '#FF5A36', 4.8);
+                emitFloatingPopup(obs.x, impactY + 0.85, 0, `+${smashPts}`, 'coral', 'פיצוץ!');
                 scene.remove(obs.mesh);
                 obstacles.splice(i, 1);
                 emitSnapshot();
                 continue;
               } else if (isTurbo) {
-                sim.score += 50 * mult;
+                const turboPts = Math.round(50 * mult);
+                sim.score += turboPts;
                 triggerShake(0.24, 0.42, 2.8);
                 spawnObstacleDebris(obs.kind, obs.x, impactY, obs.z, 0.95);
                 spawnBurst(obs.x, impactY, obs.z, '#FF5A36', 20);
                 spawnShockwave(obs.x, 0.35, obs.z, '#FF5A36', 4.3);
+                emitFloatingPopup(obs.x, impactY + 0.8, 0, `+${turboPts}`, 'coral');
                 scene.remove(obs.mesh);
                 obstacles.splice(i, 1);
                 continue;
               } else if (hasShield) {
                 sim.activePowerUps.delete('shield');
                 sim.invulnTimer = 1.2;
-                sim.score += 150 + upgradesRef.current.shield * 50;
+                const shieldPts = 150 + upgradesRef.current.shield * 50;
+                sim.score += shieldPts;
                 triggerShake(0.36, 0.65, 3.6);
                 arcadeAudio.playShieldBreak();
                 spawnObstacleDebris(obs.kind, obs.x, impactY, obs.z, 1.05);
                 spawnBurst(obs.x, impactY, obs.z, '#10B981', 26);
                 spawnShockwave(sim.playerX, sim.playerY + 0.4, 0, '#10B981', 4.8);
                 spawnShockwave(obs.x, 0.35, obs.z, '#FFFFFF', 3.4);
+                emitFloatingPopup(sim.playerX, sim.playerY + 1.85, 0, 'המגן ספג!', 'emerald', `+${shieldPts}`);
                 scene.remove(obs.mesh);
                 obstacles.splice(i, 1);
                 continue;
@@ -2170,6 +2278,7 @@ export function GameCanvas({
                     spawnBurst(obs.x, impactY, obs.z, '#EF4444', 28);
                     spawnShockwave(sim.playerX, sim.playerY + 0.35, 0, '#EF4444', 4.4);
                     spawnShockwave(obs.x, 0.35, obs.z, '#FF5A36', 3.0);
+                    emitFloatingPopup(sim.playerX, sim.playerY + 1.9, 0, '-1 לב', 'rose');
                     scene.remove(obs.mesh);
                     obstacles.splice(i, 1);
                     emitSnapshot();
@@ -2523,11 +2632,23 @@ export function GameCanvas({
           runner.flameRight.scale.set(1, flick, 1);
         }
 
-        // Contact Shadow tracks ground beneath runner
-        contactShadow.position.set(sim.playerX, 0.02, 0);
-        const shadowScale = Math.max(0.35, 1 - sim.playerY * 0.18);
+        // Accurate Contact Shadow & Airborne Landing Reticle tracks road OR sky-bridge beneath runner
+        const groundSurfaceY = isPlaying ? sim.currentSurfaceY : 0;
+        const heightAboveSurface = Math.max(0, sim.playerY - groundSurfaceY);
+        contactShadow.position.set(sim.playerX, groundSurfaceY + 0.025, 0);
+        const shadowScale = Math.max(0.32, 1 - heightAboveSurface * 0.17);
         contactShadow.scale.setScalar(shadowScale);
-        (contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.72 * shadowScale;
+        (contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.78 * shadowScale;
+
+        if (isPlaying && heightAboveSurface > 0.18) {
+          landingReticle.visible = true;
+          landingReticle.position.set(sim.playerX, groundSurfaceY + 0.032, 0);
+          const reticlePulse = 0.92 + Math.sin(sim.time * 10) * 0.08;
+          landingReticle.scale.setScalar(Math.max(0.55, (1.15 - heightAboveSurface * 0.1) * reticlePulse));
+          landingReticleMat.opacity = Math.min(0.82, heightAboveSurface * 0.36);
+        } else {
+          landingReticle.visible = false;
+        }
 
         // 3D Stage-Boss Drone & Track Laser Lock-On Update (Hovers HIGH IN FRONT facing back at player)
         for (const r of chaser.rotors) {
@@ -2720,7 +2841,9 @@ export function GameCanvas({
           camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamY, 10, dt) + shakeY * 0.4;
           camera.position.z = THREE.MathUtils.damp(camera.position.z, 7.7, 9, dt);
 
-          const targetFov = (isTurbo ? 67 : 58) + sim.impactFovKick;
+          const speedFovBoost = isPlaying ? Math.min(5.2, Math.max(0, (sim.speed - 22) * 0.25)) : 0;
+          const dashFovBoost = isPlaying && sim.dashBoostTimer > 0 ? 3.5 : 0;
+          const targetFov = (isTurbo ? 67 : 58 + speedFovBoost + dashFovBoost) + sim.impactFovKick;
           if (Math.abs(camera.fov - targetFov) > 0.05) {
             camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 8, dt);
             camera.updateProjectionMatrix();
@@ -2796,5 +2919,5 @@ export function GameCanvas({
     );
   }
 
-  return <div ref={mountRef} className="w-full h-full overflow-hidden select-none" />;
+  return <div ref={mountRef} className="w-full h-full overflow-hidden select-none touch-none" />;
 }

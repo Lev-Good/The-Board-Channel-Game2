@@ -553,6 +553,7 @@ export interface RunStats {
   totalSmashesInRun?: number;
   bossesDefeatedInRun?: number;
   isNewRecord?: boolean;
+  rushIntensity?: number;
 }
 
 export interface HighScores {
@@ -577,3 +578,13 @@ export interface PowerUpBannerEvent {
   title: string;
   subtitle: string;
 }
+
+export interface FloatingPopupEvent {
+  id: number;
+  text: string;
+  subtext?: string;
+  xPct: number;
+  yPct: number;
+  tone: 'gold' | 'emerald' | 'coral' | 'sky' | 'rose';
+}
+

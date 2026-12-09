@@ -10,6 +10,7 @@ import { ChannelSettingsModal } from './components/ChannelSettingsModal';
 import { GameCanvas, GameControllerRef } from './components/GameCanvas';
 import { GameHUD } from './components/GameHUD';
 import { GameOverOverlay } from './components/GameOverOverlay';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PauseOverlay } from './components/PauseOverlay';
 import { TitleOverlay } from './components/TitleOverlay';
 import {
@@ -19,6 +20,7 @@ import {
   AvatarSkinId,
   ChannelConfig,
   CharacterId,
+  FloatingPopupEvent,
   GAME_STAGES,
   GameState,
   HighScores,
@@ -31,16 +33,20 @@ import {
   UpgradeId,
 } from './types/game';
 import { findNewlyUnlockedAchievements } from './utils/achievements';
-import { arcadeAudio } from './utils/audio';
+import { MusicMood, arcadeAudio } from './utils/audio';
 import {
   loadChannelConfig,
   loadHighScores,
+  loadMusicMuted,
   loadMuted,
   loadProgression,
+  loadTutorialSeen,
   saveChannelConfig,
   saveHighScores,
+  saveMusicMuted,
   saveMuted,
   saveProgression,
+  saveTutorialSeen,
 } from './utils/storage';
 
 const INITIAL_STATS: RunStats = {
@@ -73,16 +79,25 @@ export default function App() {
     arcadeAudio.setMuted(m);
     return m;
   });
+  const [isMusicMuted, setIsMusicMuted] = useState<boolean>(() => {
+    const mm = loadMusicMuted();
+    arcadeAudio.setMusicMuted(mm);
+    return mm;
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [runUnlockedAchievements, setRunUnlockedAchievements] = useState<AchievementMeta[]>([]);
   const [launchToast, setLaunchToast] = useState<{ key: number; stage: number; name: string } | null>(null);
   const [banner, setBanner] = useState<PowerUpBannerEvent | null>(null);
+  const [floatingPopups, setFloatingPopups] = useState<FloatingPopupEvent[]>([]);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   const controllerRef = useRef<GameControllerRef | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const launchTimerRef = useRef<number | null>(null);
+  const tutorialTimerRef = useRef<number | null>(null);
+  const popupTimersRef = useRef<Map<number, number>>(new Map());
   const achBannerSeqRef = useRef(10000);
   const highScoresRef = useRef<HighScores>(highScores);
   const progressionRef = useRef<PlayerProgression>(progression);
@@ -113,14 +128,69 @@ export default function App() {
       });
     }
 
+    const unlockOnce = () => {
+      arcadeAudio.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
+
+    const popupTimers = popupTimersRef.current;
     return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
       }
       if (launchTimerRef.current !== null) {
         window.clearTimeout(launchTimerRef.current);
       }
+      if (tutorialTimerRef.current !== null) {
+        window.clearTimeout(tutorialTimerRef.current);
+      }
+      popupTimers.forEach((t) => window.clearTimeout(t));
+      popupTimers.clear();
     };
+  }, []);
+
+  // Adaptive music mood synced with game state, boss chases, smash blitz & turbo
+  const isBossChase = Boolean(stats.chase?.active);
+  const isSmashMode = (stats.smashModeRemaining ?? 0) > 0;
+  const isTurboActive = stats.activePowerUps.some((p) => p.type === 'turbo');
+
+  useEffect(() => {
+    let mood: MusicMood = 'off';
+    if (gameState === 'TITLE_MENU') {
+      mood = 'menu';
+    } else if (gameState === 'PLAYING') {
+      if (isBossChase) {
+        mood = 'boss';
+      } else if (isSmashMode) {
+        mood = 'smash';
+      } else if (isTurboActive) {
+        mood = 'turbo';
+      } else {
+        mood = 'normal';
+      }
+    }
+    arcadeAudio.setMusicMood(mood);
+  }, [gameState, isBossChase, isSmashMode, isTurboActive]);
+
+  const dismissTutorial = useCallback(() => {
+    setShowTutorial(false);
+    saveTutorialSeen();
+    if (tutorialTimerRef.current !== null) {
+      window.clearTimeout(tutorialTimerRef.current);
+      tutorialTimerRef.current = null;
+    }
+  }, []);
+
+  const handleFloatingPopup = useCallback((popup: FloatingPopupEvent) => {
+    setFloatingPopups((prev) => [...prev.slice(-7), popup]);
+    const timer = window.setTimeout(() => {
+      popupTimersRef.current.delete(popup.id);
+      setFloatingPopups((prev) => prev.filter((item) => item.id !== popup.id));
+    }, 900);
+    popupTimersRef.current.set(popup.id, timer);
   }, []);
 
   const clearBanner = useCallback(() => {
@@ -132,8 +202,10 @@ export default function App() {
   }, []);
 
   const handleStartGame = useCallback(() => {
+    arcadeAudio.unlock();
     arcadeAudio.playClick();
     clearBanner();
+    setFloatingPopups([]);
     setRunUnlockedAchievements([]);
     const startStage = progression.selectedStartStage;
     const stageMeta = GAME_STAGES[startStage - 1] || GAME_STAGES[0];
@@ -144,6 +216,18 @@ export default function App() {
     });
     setRunId((id) => id + 1);
     setGameState('PLAYING');
+
+    if (!loadTutorialSeen()) {
+      setShowTutorial(true);
+      if (tutorialTimerRef.current !== null) {
+        window.clearTimeout(tutorialTimerRef.current);
+      }
+      tutorialTimerRef.current = window.setTimeout(() => {
+        setShowTutorial(false);
+        saveTutorialSeen();
+        tutorialTimerRef.current = null;
+      }, 4800);
+    }
 
     if (launchTimerRef.current !== null) {
       window.clearTimeout(launchTimerRef.current);
@@ -158,6 +242,8 @@ export default function App() {
   const handleGoHome = useCallback(() => {
     arcadeAudio.playClick();
     clearBanner();
+    setFloatingPopups([]);
+    setShowTutorial(false);
     setLaunchToast(null);
     setRunId((id) => id + 1);
     setGameState('TITLE_MENU');
@@ -177,7 +263,23 @@ export default function App() {
       const next = !prev;
       arcadeAudio.setMuted(next);
       saveMuted(next);
-      if (!next) arcadeAudio.playClick();
+      if (!next) {
+        arcadeAudio.unlock();
+        arcadeAudio.playClick();
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleMusic = useCallback(() => {
+    setIsMusicMuted((prev) => {
+      const next = !prev;
+      arcadeAudio.setMusicMuted(next);
+      saveMusicMuted(next);
+      if (!next) {
+        arcadeAudio.unlock();
+      }
+      arcadeAudio.playClick();
       return next;
     });
   }, []);
@@ -398,6 +500,8 @@ export default function App() {
         controllerRef={controllerRef}
         onStatsUpdate={handleStatsUpdate}
         onPowerUpBanner={handlePowerUpBanner}
+        onFloatingPopup={handleFloatingPopup}
+        onControlAction={dismissTutorial}
         onStageUnlocked={handleStageUnlocked}
         onEndingStart={handleEndingStart}
         onGameOver={handleGameOver}
@@ -410,14 +514,30 @@ export default function App() {
           stats={stats}
           isPaused={gameState === 'PAUSED'}
           isMuted={isMuted}
+          isMusicMuted={isMusicMuted}
           channelConfig={channelConfig}
           banner={banner}
+          floatingPopups={floatingPopups}
+          showTutorial={showTutorial}
           onTogglePause={handleTogglePause}
           onToggleMute={handleToggleMute}
-          onMoveLeft={() => controllerRef.current?.moveLeft()}
-          onMoveRight={() => controllerRef.current?.moveRight()}
-          onJump={() => controllerRef.current?.jump()}
-          onSlideStart={() => controllerRef.current?.slideStart()}
+          onToggleMusic={handleToggleMusic}
+          onMoveLeft={() => {
+            dismissTutorial();
+            controllerRef.current?.moveLeft();
+          }}
+          onMoveRight={() => {
+            dismissTutorial();
+            controllerRef.current?.moveRight();
+          }}
+          onJump={() => {
+            dismissTutorial();
+            controllerRef.current?.jump();
+          }}
+          onSlideStart={() => {
+            dismissTutorial();
+            controllerRef.current?.slideStart();
+          }}
           onSlideEnd={() => controllerRef.current?.slideEnd()}
         />
       )}
@@ -469,6 +589,7 @@ export default function App() {
           highScores={highScores}
           progression={progression}
           isMuted={isMuted}
+          isMusicMuted={isMusicMuted}
           onStartGame={handleStartGame}
           onOpenShop={() => {
             arcadeAudio.playClick();
@@ -484,6 +605,7 @@ export default function App() {
             setSettingsOpen(true);
           }}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
         />
       )}
 
@@ -559,6 +681,9 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Offline PWA Status Banner */}
+      <OfflineIndicator />
     </main>
   );
 }

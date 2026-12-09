@@ -16,7 +16,7 @@ export function PauseOverlay({
   onGoHome,
 }: PauseOverlayProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55">
+    <div className="fixed inset-0 z-30 flex items-center justify-center px-4 safe-pt safe-pb bg-slate-950/55">
       <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-white text-center">
         <div className="flex justify-center mb-3">
           <ChannelLogo

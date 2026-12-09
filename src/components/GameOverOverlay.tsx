@@ -100,7 +100,7 @@ export function GameOverOverlay({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 overflow-y-auto">
+    <div className="fixed inset-0 z-30 flex items-center justify-center px-4 safe-pt safe-pb bg-slate-950/55 overflow-y-auto">
       <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border border-white my-auto animate-[cardPopIn_420ms_cubic-bezier(0.16,1,0.3,1)]">
         {/* Expressive Game Over Header */}
         <div className="text-center">

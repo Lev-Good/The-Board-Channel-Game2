@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Coins,
   Lock,
+  Music,
   Play,
   Settings,
   Sparkles,
@@ -13,18 +14,21 @@ import {
 } from 'lucide-react';
 import { ACHIEVEMENTS_LIST, ChannelConfig, GAME_STAGES, HighScores, PlayerProgression } from '../types/game';
 import { ChannelLogo } from './ChannelLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleOverlayProps {
   channelConfig: ChannelConfig;
   highScores: HighScores;
   progression: PlayerProgression;
   isMuted: boolean;
+  isMusicMuted: boolean;
   onStartGame: () => void;
   onOpenShop: () => void;
   onOpenAchievements: () => void;
   onSelectStartStage: (stageId: number) => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
 }
 
 export function TitleOverlay({
@@ -32,25 +36,31 @@ export function TitleOverlay({
   highScores,
   progression,
   isMuted,
+  isMusicMuted,
   onStartGame,
   onOpenShop,
   onOpenAchievements,
   onSelectStartStage,
   onOpenSettings,
   onToggleMute,
+  onToggleMusic,
 }: TitleOverlayProps) {
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 bg-slate-950/20 overflow-y-auto">
+    <div className="fixed inset-0 z-30 flex flex-col justify-between px-4 sm:px-8 safe-pt safe-pb bg-slate-950/20 overflow-y-auto">
       {/* Top Minimal Action Bar */}
-      <div className="flex items-center justify-between gap-4 max-w-5xl w-full mx-auto">
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="glossy-btn flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white/95 hover:bg-white text-slate-800 text-sm font-medium shadow-md whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
-        >
-          <Settings className="w-4 h-4 text-slate-600" />
-          <span>התאמת ערוץ ולוגו</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 max-w-5xl w-full mx-auto">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="glossy-btn flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl bg-white/95 hover:bg-white text-slate-800 text-xs sm:text-sm font-medium shadow-md whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          >
+            <Settings className="w-4 h-4 text-slate-600" />
+            <span>התאמת ערוץ ולוגו</span>
+          </button>
+
+          <PWAInstallButton />
+        </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white/95 text-amber-700 text-sm font-bold shadow-md">
@@ -60,11 +70,32 @@ export function TitleOverlay({
 
           <button
             type="button"
+            onClick={onToggleMusic}
+            aria-label={isMusicMuted ? 'הפעל מוזיקת רקע' : 'השתק מוזיקת רקע'}
+            title={isMusicMuted ? 'הפעל מוזיקה' : 'השתק מוזיקה'}
+            className={`glossy-btn relative flex items-center justify-center w-11 h-11 rounded-xl shadow-md shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+              isMusicMuted || isMuted
+                ? 'bg-slate-200/95 text-slate-400'
+                : 'bg-white/95 hover:bg-white text-sky-600'
+            }`}
+          >
+            <Music className="w-5 h-5" />
+            {(isMusicMuted || isMuted) && (
+              <span
+                aria-hidden="true"
+                className="absolute w-7 h-0.5 bg-rose-500 rotate-45 rounded-full"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleMute}
-            aria-label={isMuted ? 'בטל השתקה' : 'השתק צלילים'}
+            aria-label={isMuted ? 'בטל השתקת צלילים' : 'השתק צלילים'}
+            title={isMuted ? 'הפעל צלילים' : 'השתק צלילים'}
             className="glossy-btn flex items-center justify-center w-11 h-11 rounded-xl bg-white/95 hover:bg-white text-slate-800 shadow-md shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
-            {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+            {isMuted ? <VolumeX className="w-5 h-5 text-rose-500" /> : <Volume2 className="w-5 h-5" />}
           </button>
         </div>
       </div>
