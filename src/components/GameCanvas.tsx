@@ -29,6 +29,7 @@ import {
   AvatarSkinId,
   AvatarUpgrades,
   ChannelConfig,
+  CharacterId,
   ChaseStatus,
   GAME_STAGES,
   GameState,
@@ -53,6 +54,7 @@ interface GameCanvasProps {
   runId: number;
   bestScore: number;
   selectedSkin: AvatarSkinId;
+  selectedCharacter: CharacterId;
   upgrades: AvatarUpgrades;
   startingStage: number;
   channelConfig: ChannelConfig;
@@ -150,6 +152,7 @@ export function GameCanvas({
   runId,
   bestScore,
   selectedSkin,
+  selectedCharacter,
   upgrades,
   startingStage,
   channelConfig,
@@ -167,12 +170,14 @@ export function GameCanvas({
   const gameStateRef = useRef<GameState>(gameState);
   const bestScoreRef = useRef<number>(bestScore);
   const selectedSkinRef = useRef<AvatarSkinId>(selectedSkin);
+  const selectedCharacterRef = useRef<CharacterId>(selectedCharacter);
   const upgradesRef = useRef<AvatarUpgrades>(upgrades);
   const startingStageRef = useRef<number>(startingStage);
   const channelConfigRef = useRef<ChannelConfig>(channelConfig);
   const customLogoImgRef = useRef<HTMLImageElement | null>(null);
   const refreshBrandingRef = useRef<(() => void) | null>(null);
   const applySkinRef = useRef<((skinId: AvatarSkinId) => void) | null>(null);
+  const applyCharacterRef = useRef<((charId: CharacterId) => void) | null>(null);
   const resetRunRef = useRef<(() => void) | null>(null);
 
   const callbacksRef = useRef({
@@ -207,6 +212,11 @@ export function GameCanvas({
     selectedSkinRef.current = selectedSkin;
     applySkinRef.current?.(selectedSkin);
   }, [selectedSkin]);
+
+  useEffect(() => {
+    selectedCharacterRef.current = selectedCharacter;
+    applyCharacterRef.current?.(selectedCharacter);
+  }, [selectedCharacter]);
 
   useEffect(() => {
     upgradesRef.current = upgrades;
@@ -453,7 +463,9 @@ export function GameCanvas({
     // 6. Hero 3D Runner, Contact Shadow & Chaser Security Drone
     const runner = createRunnerRig(emblemTex);
     runner.applySkin(selectedSkinRef.current);
+    runner.applyCharacter(selectedCharacterRef.current);
     applySkinRef.current = runner.applySkin;
+    applyCharacterRef.current = runner.applyCharacter;
     scene.add(runner.root);
 
     const chaser = createChaserDroneRig();
@@ -724,18 +736,20 @@ export function GameCanvas({
       coinRushTimer: 0,
       smashModeTimer: 0,
       smashCount: 0,
+      totalSmashesInRun: 0,
+      bossesDefeatedInRun: 0,
       chaseActive: false,
-      chaseGap: 68,
+      chaseGap: 35,
       chaseRemaining: 0,
-      chaseDuration: 13,
+      chaseDuration: 15,
       chaseTargetLane: null as number | null,
       chaseLockTimer: 0,
-      chaseAttackCooldown: 3.0,
+      chaseAttackCooldown: 2.6,
       chaseBoostSpawnTimer: 0.9,
       chaseLockedSoundPlayed: false,
       chaserX: 0,
-      chaserY: 10.5,
-      chaserZ: -75,
+      chaserY: 8.5,
+      chaserZ: -48,
       nextDistanceMilestone: 100,
       beatRecordAnnounced: false,
       introTimer: 0,
@@ -857,18 +871,20 @@ export function GameCanvas({
       sim.coinRushTimer = 0;
       sim.smashModeTimer = 0;
       sim.smashCount = 0;
+      sim.totalSmashesInRun = 0;
+      sim.bossesDefeatedInRun = 0;
       sim.chaseActive = false;
-      sim.chaseGap = 68;
+      sim.chaseGap = 35;
       sim.chaseRemaining = 0;
-      sim.chaseDuration = 13;
+      sim.chaseDuration = 15;
       sim.chaseTargetLane = null;
       sim.chaseLockTimer = 0;
-      sim.chaseAttackCooldown = 3.0;
+      sim.chaseAttackCooldown = 2.6;
       sim.chaseBoostSpawnTimer = 0.9;
       sim.chaseLockedSoundPlayed = false;
       sim.chaserX = 0;
-      sim.chaserY = 10.5;
-      sim.chaserZ = -75;
+      sim.chaserY = 8.5;
+      sim.chaserZ = -48;
       chaser.group.visible = false;
       chaser.laserBeam.visible = false;
       sim.nextDistanceMilestone = 100;
@@ -1325,6 +1341,8 @@ export function GameCanvas({
         coinRushRemaining: sim.coinRushTimer > 0 ? Number(sim.coinRushTimer.toFixed(1)) : 0,
         smashModeRemaining: sim.smashModeTimer > 0 ? Number(sim.smashModeTimer.toFixed(1)) : 0,
         smashCount: sim.smashCount,
+        totalSmashesInRun: sim.totalSmashesInRun,
+        bossesDefeatedInRun: sim.bossesDefeatedInRun,
       });
     };
 
@@ -1658,6 +1676,7 @@ export function GameCanvas({
             sim.chaseLockTimer = 0;
             chaser.laserBeam.visible = false;
             sim.bossCooldown = 38;
+            sim.bossesDefeatedInRun += 1;
             sim.nextEventTimer = 14 + Math.random() * 4;
             const bonus = Math.round((reason === 'turbo' ? 450 : 400) * mult);
             sim.score += bonus;
@@ -1726,17 +1745,17 @@ export function GameCanvas({
             if (canTriggerBoss) {
               sim.chaseActive = true;
               sim.bossFoughtInStage = true;
-              sim.chaseDuration = 13;
-              sim.chaseRemaining = 13;
-              sim.chaseGap = 68;
+              sim.chaseDuration = 15;
+              sim.chaseRemaining = 15;
+              sim.chaseGap = 35;
               sim.chaseTargetLane = null;
               sim.chaseLockTimer = 0;
-              sim.chaseAttackCooldown = 3.0;
-              sim.chaseBoostSpawnTimer = 0.7;
+              sim.chaseAttackCooldown = 2.6;
+              sim.chaseBoostSpawnTimer = 0.85;
               sim.chaseLockedSoundPlayed = false;
               sim.chaserX = 0;
-              sim.chaserY = 10.5;
-              sim.chaserZ = -75;
+              sim.chaserY = 8.5;
+              sim.chaserZ = -48;
               arcadeAudio.playChaseAlert();
               spawnBoostPad();
               callbacksRef.current.onPowerUpBanner({
@@ -1788,15 +1807,15 @@ export function GameCanvas({
             } else {
               sim.chaseRemaining = Math.max(0, sim.chaseRemaining - dt);
               if (sim.dashBoostTimer > 0) {
-                sim.chaseGap = Math.min(100, sim.chaseGap + 18 * dt);
+                sim.chaseGap = Math.min(100, sim.chaseGap + 7 * dt);
               } else {
-                sim.chaseGap = Math.max(15, sim.chaseGap - 0.65 * dt);
+                sim.chaseGap = Math.max(12, sim.chaseGap - 0.45 * dt);
               }
 
               sim.chaseBoostSpawnTimer -= dt;
               if (sim.chaseBoostSpawnTimer <= 0) {
                 spawnBoostPad();
-                sim.chaseBoostSpawnTimer = 1.8 + Math.random() * 0.7;
+                sim.chaseBoostSpawnTimer = 2.1 + Math.random() * 0.75;
               }
 
               if (sim.chaseTargetLane === null) {
@@ -1828,14 +1847,14 @@ export function GameCanvas({
                       spawnBurst(sim.playerX, 1.0, 0, '#10B981', 22);
                       spawnShockwave(sim.playerX, 0.35, 0, '#10B981', 4.4);
                     } else if (sim.invulnTimer <= 0) {
-                      sim.chaseGap = Math.max(0, sim.chaseGap - 16);
+                      sim.chaseGap = Math.max(0, sim.chaseGap - 14);
                       triggerShake(0.32, 0.64, 3.4);
                       sim.shockedFaceTimer = 1.15;
                       if (sim.chaseGap <= 0) {
                         sim.lives = Math.max(0, sim.lives - 1);
                         if (sim.lives > 0) {
                           sim.invulnTimer = 2.0;
-                          sim.chaseGap = 55;
+                          sim.chaseGap = 45;
                           sim.combo = 0;
                           arcadeAudio.playLifeLost();
                           emitSnapshot();
@@ -1873,6 +1892,8 @@ export function GameCanvas({
                             stageName: stageMetaEnd.name,
                             speedMultiplier: Number((sim.speed / 22).toFixed(1)),
                             activePowerUps: [],
+                            totalSmashesInRun: sim.totalSmashesInRun,
+                            bossesDefeatedInRun: sim.bossesDefeatedInRun,
                           };
                           sim.pendingFinalStats = finalStats;
                           callbacksRef.current.onStatsUpdate(finalStats);
@@ -1884,7 +1905,7 @@ export function GameCanvas({
                     }
                   } else {
                     // Cleanly dodged laser lock-on!
-                    sim.chaseGap = Math.min(100, sim.chaseGap + 14);
+                    sim.chaseGap = Math.min(100, sim.chaseGap + 8);
                     sim.score += Math.round(75 * mult);
                     spawnBurst(sim.playerX, sim.playerY + 0.9, 0, '#38BDF8', 12);
                   }
@@ -1976,7 +1997,7 @@ export function GameCanvas({
                 Math.abs(col.z) < 1.3 &&
                 sim.playerY < 1.5
               ) {
-                sim.dashBoostTimer = 1.55;
+                sim.dashBoostTimer = 1.1;
                 sim.impactFovKick = Math.max(sim.impactFovKick, 4.8);
                 if (!isSmashMode) {
                   sim.score += Math.round(80 * mult);
@@ -1986,8 +2007,9 @@ export function GameCanvas({
                 spawnBurst(col.x, 0.35, 0, '#10B981', 20);
                 spawnShockwave(sim.playerX, 0.15, 0, '#38BDF8', 4.4);
                 if (sim.chaseActive) {
-                  sim.chaseGap = Math.min(100, sim.chaseGap + 28);
-                  sim.chaseRemaining = Math.max(0, sim.chaseRemaining - 2.0);
+                  sim.chaseGap = Math.min(100, sim.chaseGap + 15);
+                  sim.chaseRemaining = Math.max(0, sim.chaseRemaining - 1.2);
+                  spawnBurst(sim.chaserX, sim.chaserY, sim.chaserZ, '#38BDF8', 14);
                 }
                 scene.remove(col.mesh);
                 collectibles.splice(i, 1);
@@ -2090,6 +2112,7 @@ export function GameCanvas({
               const impactY = obs.kind === 'drone_gate' ? 1.55 : obs.kind === 'crate' ? 1.05 : 0.75;
               if (isSmashMode) {
                 sim.smashCount += 1;
+                sim.totalSmashesInRun += 1;
                 sim.combo += 1;
                 sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
                 sim.comboTimer = 2.6;
@@ -2135,7 +2158,7 @@ export function GameCanvas({
                     sim.invulnTimer = 1.9;
                     triggerShake(0.46, 0.92, 4.4);
                     if (sim.chaseActive) {
-                      sim.chaseGap = Math.max(16, sim.chaseGap - 18);
+                      sim.chaseGap = Math.max(12, sim.chaseGap - 14);
                     }
                     sim.combo = 0;
                     sim.comboTimer = 0;
@@ -2217,6 +2240,8 @@ export function GameCanvas({
               stageName: stageMetaEnd.name,
               speedMultiplier: Number((sim.speed / 22).toFixed(1)),
               activePowerUps: [],
+              totalSmashesInRun: sim.totalSmashesInRun,
+              bossesDefeatedInRun: sim.bossesDefeatedInRun,
             };
             sim.pendingFinalStats = finalStats;
             callbacksRef.current.onStatsUpdate(finalStats);
@@ -2363,17 +2388,74 @@ export function GameCanvas({
           runner.leftArm.rotation.set(0.6, 0, 0);
           runner.rightArm.rotation.set(0.6, 0, 0);
         } else {
-          runner.bodyPivot.position.y =
-            (isTurbo
-              ? 0.12 + Math.sin(sim.time * 11) * 0.045
-              : sim.grounded
-                ? Math.abs(Math.sin(sim.runPhase)) * 0.08
-                : 0) + cuteBounce;
-          const forwardLean = isTurbo ? -0.18 : -0.12;
-          runner.bodyPivot.rotation.x = forwardLean - sim.flipAngle;
-          runner.bodyPivot.rotation.y = sim.bodyYaw;
-          runner.bodyPivot.rotation.z = sim.bankAngle;
-          runner.headGroup.rotation.set(0, sim.headYaw, headTiltZ);
+          const charId = selectedCharacterRef.current;
+          const isNormalGroundStride =
+            sim.grounded &&
+            !isTurbo &&
+            !(isPlaying && sim.introTimer > 0.55) &&
+            sim.emoteTimer <= 0;
+
+          let charBounce = sim.grounded ? Math.abs(Math.sin(sim.runPhase)) * 0.08 : 0;
+          let charLean = isTurbo ? -0.18 : -0.12;
+          let charTwist = 0;
+          let charRoll = 0;
+          let charHeadTilt = 0;
+
+          if (isTurbo) {
+            charBounce = 0.12 + Math.sin(sim.time * 11) * 0.045;
+          } else if (isNormalGroundStride) {
+            if (charId === 'shadow_ninja') {
+              const phase = sim.runPhase * 1.38;
+              charLean = -0.44;
+              charBounce = -0.06 + Math.abs(Math.sin(phase)) * 0.05;
+              const swing = Math.sin(phase) * 1.04;
+              runner.leftLeg.rotation.set(swing, 0, 0);
+              runner.rightLeg.rotation.set(-swing, 0, 0);
+              runner.leftArm.rotation.set(1.22 + Math.sin(phase) * 0.12, 0, -0.28);
+              runner.rightArm.rotation.set(1.22 - Math.sin(phase) * 0.12, 0, 0.28);
+            } else if (charId === 'cyber_bot') {
+              const mechWave = Math.tanh(Math.sin(sim.runPhase * 0.92) * 3.5);
+              charLean = -0.04;
+              charBounce = Math.abs(mechWave) * 0.055;
+              charTwist = mechWave * 0.14;
+              charHeadTilt = mechWave * 0.09;
+              runner.leftLeg.rotation.set(mechWave * 0.78, 0, 0);
+              runner.rightLeg.rotation.set(-mechWave * 0.78, 0, 0);
+              runner.leftArm.rotation.set(-mechWave * 0.95, 0, -0.18);
+              runner.rightArm.rotation.set(mechWave * 0.95, 0, 0.18);
+            } else if (charId === 'astro_hover') {
+              const hoverSway = Math.sin(sim.runPhase * 0.52);
+              charLean = -0.2;
+              charBounce = 0.24 + Math.sin(sim.time * 4.5) * 0.085;
+              charTwist = hoverSway * 0.15;
+              charRoll = hoverSway * 0.11;
+              runner.leftLeg.rotation.set(-0.38 + hoverSway * 0.3, 0, -0.09);
+              runner.rightLeg.rotation.set(0.55 - hoverSway * 0.3, 0, 0.09);
+              runner.leftArm.rotation.set(-0.2 + Math.sin(sim.time * 3.8) * 0.16, 0, -0.82);
+              runner.rightArm.rotation.set(-0.2 - Math.sin(sim.time * 3.8) * 0.16, 0, 0.82);
+            } else if (charId === 'acrobat_hopper') {
+              const phase = sim.runPhase * 1.12;
+              charLean = -0.18;
+              charBounce = Math.pow(Math.abs(Math.sin(phase)), 0.7) * 0.23;
+              charTwist = Math.sin(phase) * 0.12;
+              runner.leftLeg.rotation.set(Math.sin(phase) * 1.12 - 0.14, 0, 0);
+              runner.rightLeg.rotation.set(-Math.sin(phase) * 1.12 - 0.14, 0, 0);
+              runner.leftArm.rotation.set(-Math.sin(phase) * 1.25 - 0.25, 0, -0.18);
+              runner.rightArm.rotation.set(Math.sin(phase) * 1.25 - 0.25, 0, 0.18);
+            } else {
+              const swing = Math.sin(sim.runPhase) * 0.85;
+              runner.leftLeg.rotation.set(swing, 0, 0);
+              runner.rightLeg.rotation.set(-swing, 0, 0);
+              runner.leftArm.rotation.set(-swing * 0.8, 0, -0.08);
+              runner.rightArm.rotation.set(swing * 0.8, 0, 0.08);
+            }
+          }
+
+          runner.bodyPivot.position.y = charBounce + cuteBounce;
+          runner.bodyPivot.rotation.x = charLean - sim.flipAngle;
+          runner.bodyPivot.rotation.y = sim.bodyYaw + charTwist;
+          runner.bodyPivot.rotation.z = sim.bankAngle + charRoll;
+          runner.headGroup.rotation.set(0, sim.headYaw, headTiltZ + charHeadTilt);
           runner.bodyPivot.scale.set(1 / Math.sqrt(sim.squashY), sim.squashY, 1 / Math.sqrt(sim.squashY));
 
           if (isPlaying && sim.introTimer > 0.55) {
@@ -2399,13 +2481,7 @@ export function GameCanvas({
             runner.rightLeg.rotation.set(-swing, 0, 0);
             runner.leftArm.rotation.set(0, 0, -1.1);
             runner.rightArm.rotation.set(0, 0, 1.1);
-          } else if (sim.grounded) {
-            const swing = Math.sin(sim.runPhase) * 0.85;
-            runner.leftLeg.rotation.set(swing, 0, 0);
-            runner.rightLeg.rotation.set(-swing, 0, 0);
-            runner.leftArm.rotation.set(-swing * 0.8, 0, -0.08);
-            runner.rightArm.rotation.set(swing * 0.8, 0, 0.08);
-          } else {
+          } else if (!sim.grounded) {
             runner.leftLeg.rotation.set(0.45, 0, 0);
             runner.rightLeg.rotation.set(-0.35, 0, 0);
             runner.leftArm.rotation.set(-0.5, 0, -0.22);
@@ -2413,9 +2489,10 @@ export function GameCanvas({
           }
         }
 
-        // Scarf & Jetpack Wing Dynamic Motion
+        // Scarf, Astro Halo & Jetpack Wing Dynamic Motion
         runner.scarfGroup.rotation.x = Math.sin(sim.time * 14) * 0.16 + (sim.grounded ? 0.05 : -0.2);
         runner.scarfGroup.rotation.y = -sim.bankAngle * 0.9 + Math.cos(sim.time * 10) * 0.08;
+        runner.astroHalo.rotation.z += dt * 2.6;
         const wingSweep = isTurbo ? 0.38 : 0.12 + Math.sin(sim.time * 8) * 0.04;
         runner.leftWing.rotation.y = 0.25 + wingSweep;
         runner.rightWing.rotation.y = -0.25 - wingSweep;
@@ -2461,16 +2538,16 @@ export function GameCanvas({
           const targetChaserX =
             sim.chaseTargetLane !== null ? LANE_X[sim.chaseTargetLane + 1] : sim.playerX;
           const gapFrac = THREE.MathUtils.clamp(sim.chaseGap / 100, 0, 1);
-          const targetChaserZ = -15.5 - gapFrac * 4.5;
-          const targetChaserY = 4.45 + Math.sin(sim.time * 4.5) * 0.18;
+          const targetChaserZ = -9.0 - gapFrac * 3.2;
+          const targetChaserY = 3.95 + Math.sin(sim.time * 4.5) * 0.16;
           const prevCX = sim.chaserX;
-          sim.chaserX = THREE.MathUtils.damp(sim.chaserX, targetChaserX, 6.5, dt);
-          sim.chaserY = THREE.MathUtils.damp(sim.chaserY, targetChaserY, 4.5, dt);
-          sim.chaserZ = THREE.MathUtils.damp(sim.chaserZ, targetChaserZ, 4.2, dt);
+          sim.chaserX = THREE.MathUtils.damp(sim.chaserX, targetChaserX, 7.0, dt);
+          sim.chaserY = THREE.MathUtils.damp(sim.chaserY, targetChaserY, 6.2, dt);
+          sim.chaserZ = THREE.MathUtils.damp(sim.chaserZ, targetChaserZ, 6.2, dt);
           chaser.group.position.set(sim.chaserX, sim.chaserY, sim.chaserZ);
           chaser.group.rotation.y = Math.PI;
           chaser.group.rotation.z = THREE.MathUtils.clamp((sim.chaserX - prevCX) * 2.2, -0.32, 0.32);
-          chaser.group.rotation.x = 0.14;
+          chaser.group.rotation.x = 0.16;
 
           const beaconPulse = sim.chaseTargetLane !== null ? 2.2 : 1.0;
           chaser.beaconMat.emissiveIntensity = 0.8 + Math.abs(Math.sin(sim.time * 12)) * beaconPulse;

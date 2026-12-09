@@ -131,6 +131,95 @@ export const AVATAR_SKINS: AvatarSkinMeta[] = [
   },
 ];
 
+export type CharacterId =
+  | 'classic_runner'
+  | 'shadow_ninja'
+  | 'cyber_bot'
+  | 'astro_hover'
+  | 'acrobat_hopper';
+
+export interface CharacterMeta {
+  id: CharacterId;
+  name: string;
+  titleBadge: string;
+  animationLabel: string;
+  description: string;
+  price: number;
+  primaryHex: string;
+  accentHex: string;
+  trimHex: string;
+  glowHex: string;
+  helmetHex: string;
+}
+
+export const SPECIAL_CHARACTERS: CharacterMeta[] = [
+  {
+    id: 'classic_runner',
+    name: 'שדרן קלאסי',
+    titleBadge: 'דמות הבית',
+    animationLabel: 'ריצה אתלטית קלאסית',
+    description: 'האווטאר הרשמי של ערוץ הלוח — תואם לכל חליפות הצבע',
+    price: 0,
+    primaryHex: '#0EA5E9',
+    accentHex: '#FF5A36',
+    trimHex: '#0F172A',
+    glowHex: '#38BDF8',
+    helmetHex: '#FFFFFF',
+  },
+  {
+    id: 'shadow_ninja',
+    name: 'נינג׳ת הסופה',
+    titleBadge: 'מיוחדת',
+    animationLabel: 'ריצת שינובי מהירה (ידיים לאחור)',
+    description: 'סרט ראש מתנפנף וחרבות אנרגיה מוצלבות על הגב',
+    price: 75,
+    primaryHex: '#18181B',
+    accentHex: '#EF4444',
+    trimHex: '#09090B',
+    glowHex: '#FB7185',
+    helmetHex: '#18181B',
+  },
+  {
+    id: 'cyber_bot',
+    name: 'רובוט הלוח X-9',
+    titleBadge: 'מיוחדת',
+    animationLabel: 'צעידת רובוט מכנית וחדה',
+    description: 'משקף LED זוהר, זוג אנטנות וליבת אנרגיה מתכתית',
+    price: 110,
+    primaryHex: '#64748B',
+    accentHex: '#F59E0B',
+    trimHex: '#1E293B',
+    glowHex: '#22D3EE',
+    helmetHex: '#CBD5E1',
+  },
+  {
+    id: 'astro_hover',
+    name: 'רחפן קוסמי',
+    titleBadge: 'מיוחדת',
+    animationLabel: 'ריחוף אנטי-כבידה מעל המסלול',
+    description: 'טבעת הילה מסתובבת ומגפי ריחוף קוסמיים באוויר',
+    price: 145,
+    primaryHex: '#4338CA',
+    accentHex: '#38BDF8',
+    trimHex: '#1E1B4B',
+    glowHex: '#A78BFA',
+    helmetHex: '#E0E7FF',
+  },
+  {
+    id: 'acrobat_hopper',
+    name: 'קופצן הסלטות',
+    titleBadge: 'מיוחדת',
+    animationLabel: 'דילוגי פארקור קפיציים',
+    description: 'מגפי קפיץ זוהרים וכנפוני אווירודינמיקה קצביים',
+    price: 180,
+    primaryHex: '#10B981',
+    accentHex: '#FACC15',
+    trimHex: '#064E3B',
+    glowHex: '#34D399',
+    helmetHex: '#ECFDF5',
+  },
+];
+
 export type UpgradeId = 'turbo' | 'magnet' | 'shield' | 'startShield' | 'coinBoost';
 
 export interface UpgradeMeta {
@@ -187,13 +276,177 @@ export const UPGRADE_META_LIST: UpgradeMeta[] = [
 
 export type AvatarUpgrades = Record<UpgradeId, number>;
 
+export type AchievementId =
+  | 'dist_150'
+  | 'dist_400'
+  | 'dist_800'
+  | 'total_dist_2500'
+  | 'tokens_run_25'
+  | 'tokens_run_70'
+  | 'total_tokens_250'
+  | 'total_tokens_750'
+  | 'combo_15'
+  | 'smash_8'
+  | 'boss_1'
+  | 'score_5000'
+  | 'stage_4'
+  | 'runs_5';
+
+export type AchievementCategory = 'distance' | 'tokens' | 'skill';
+
+export interface AchievementMeta {
+  id: AchievementId;
+  title: string;
+  description: string;
+  category: AchievementCategory;
+  target: number;
+  unit: string;
+  rewardCoins: number;
+}
+
+export const ACHIEVEMENTS_LIST: AchievementMeta[] = [
+  {
+    id: 'dist_150',
+    title: 'חימום מסלול',
+    description: 'הגיעו למרחק של 150 מטרים בריצה אחת',
+    category: 'distance',
+    target: 150,
+    unit: 'מ׳',
+    rewardCoins: 20,
+  },
+  {
+    id: 'dist_400',
+    title: 'אצן מקצוען',
+    description: 'הגיעו למרחק של 400 מטרים בריצה אחת',
+    category: 'distance',
+    target: 400,
+    unit: 'מ׳',
+    rewardCoins: 45,
+  },
+  {
+    id: 'dist_800',
+    title: 'מרתון השידור',
+    description: 'הגיעו למרחק של 800 מטרים בריצה אחת',
+    category: 'distance',
+    target: 800,
+    unit: 'מ׳',
+    rewardCoins: 90,
+  },
+  {
+    id: 'total_dist_2500',
+    title: 'סביב השדרות',
+    description: 'צברו 2,500 מטרים של מרחק ריצה מצטבר',
+    category: 'distance',
+    target: 2500,
+    unit: 'מ׳',
+    rewardCoins: 75,
+  },
+  {
+    id: 'tokens_run_25',
+    title: 'אספן תוכן מתחיל',
+    description: 'אספו 25 פריטי תוכן בריצה אחת',
+    category: 'tokens',
+    target: 25,
+    unit: 'תכנים',
+    rewardCoins: 20,
+  },
+  {
+    id: 'tokens_run_70',
+    title: 'צייד ויראלי',
+    description: 'אספו 70 פריטי תוכן בריצה אחת',
+    category: 'tokens',
+    target: 70,
+    unit: 'תכנים',
+    rewardCoins: 50,
+  },
+  {
+    id: 'total_tokens_250',
+    title: 'ארכיון הערוץ',
+    description: 'אספו 250 פריטי תוכן במצטבר',
+    category: 'tokens',
+    target: 250,
+    unit: 'תכנים',
+    rewardCoins: 60,
+  },
+  {
+    id: 'total_tokens_750',
+    title: 'מגנט על',
+    description: 'אספו 750 פריטי תוכן במצטבר',
+    category: 'tokens',
+    target: 750,
+    unit: 'תכנים',
+    rewardCoins: 120,
+  },
+  {
+    id: 'combo_15',
+    title: 'רצף אש',
+    description: 'הגיעו לרצף איסוף (קומבו) של ×15 בריצה אחת',
+    category: 'skill',
+    target: 15,
+    unit: 'קומבו',
+    rewardCoins: 30,
+  },
+  {
+    id: 'smash_8',
+    title: 'מכונת ניפוץ',
+    description: 'פוצצו 8 מחסומים בסבבי ניפוץ במצטבר',
+    category: 'skill',
+    target: 8,
+    unit: 'מחסומים',
+    rewardCoins: 40,
+  },
+  {
+    id: 'boss_1',
+    title: 'מביס הרחפנים',
+    description: 'נצחו את רחפן האבטחה (בוס השלב)',
+    category: 'skill',
+    target: 1,
+    unit: 'בוסים',
+    rewardCoins: 55,
+  },
+  {
+    id: 'score_5000',
+    title: 'שידור זהב',
+    description: 'הגיעו ל־5,000 נקודות בריצה אחת',
+    category: 'skill',
+    target: 5000,
+    unit: 'נק׳',
+    rewardCoins: 65,
+  },
+  {
+    id: 'stage_4',
+    title: 'אלוף הליגה',
+    description: 'הגיעו לשלב 4 — ליגת האלופים',
+    category: 'skill',
+    target: 4,
+    unit: 'שלב',
+    rewardCoins: 80,
+  },
+  {
+    id: 'runs_5',
+    title: 'מכור לשידור',
+    description: 'השלימו 5 ריצות מלאות במשחק',
+    category: 'skill',
+    target: 5,
+    unit: 'ריצות',
+    rewardCoins: 35,
+  },
+];
+
 export interface PlayerProgression {
   walletCoins: number;
   unlockedSkins: AvatarSkinId[];
   selectedSkin: AvatarSkinId;
+  unlockedCharacters: CharacterId[];
+  selectedCharacter: CharacterId;
   upgrades: AvatarUpgrades;
   unlockedStage: number;
   selectedStartStage: number;
+  unlockedAchievements: AchievementId[];
+  totalDistance: number;
+  totalSmashes: number;
+  totalBossesDefeated: number;
+  bestCombo: number;
 }
 
 export interface StageMeta {
@@ -297,6 +550,8 @@ export interface RunStats {
   coinRushRemaining?: number;
   smashModeRemaining?: number;
   smashCount?: number;
+  totalSmashesInRun?: number;
+  bossesDefeatedInRun?: number;
   isNewRecord?: boolean;
 }
 
@@ -317,7 +572,7 @@ export interface ChannelConfig {
 
 export interface PowerUpBannerEvent {
   id: number;
-  kind: 'powerup' | 'foul' | 'milestone' | 'chase' | 'escape' | 'smash';
+  kind: 'powerup' | 'foul' | 'milestone' | 'chase' | 'escape' | 'smash' | 'achievement';
   type?: PowerUpType;
   title: string;
   subtitle: string;

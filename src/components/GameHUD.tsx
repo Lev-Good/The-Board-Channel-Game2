@@ -294,9 +294,11 @@ export function GameHUD({
                     ? 'bg-emerald-600 text-white border-emerald-400'
                     : banner.kind === 'smash'
                       ? 'bg-gradient-to-l from-orange-600 to-amber-500 text-white border-amber-300'
-                      : banner.kind === 'milestone'
-                        ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white border-amber-300'
-                        : 'bg-white/95 text-slate-900 border-white'
+                      : banner.kind === 'achievement'
+                        ? 'bg-gradient-to-l from-amber-500 to-yellow-500 text-slate-950 border-amber-200'
+                        : banner.kind === 'milestone'
+                          ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white border-amber-300'
+                          : 'bg-white/95 text-slate-900 border-white'
               }`}
             >
               {banner.kind === 'foul' || banner.kind === 'chase' ? (
@@ -307,14 +309,18 @@ export function GameHUD({
                     <AlertTriangle className="w-4 h-4 text-white" />
                   )}
                 </div>
-              ) : banner.kind === 'milestone' || banner.kind === 'escape' || banner.kind === 'smash' ? (
-                <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/20 shrink-0">
+              ) : banner.kind === 'milestone' || banner.kind === 'escape' || banner.kind === 'smash' || banner.kind === 'achievement' ? (
+                <div
+                  className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${
+                    banner.kind === 'achievement' ? 'bg-slate-950/15' : 'bg-white/20'
+                  }`}
+                >
                   {banner.kind === 'escape' ? (
                     <Zap className="w-4 h-4 text-white" />
                   ) : banner.kind === 'smash' ? (
                     <Flame className="w-4 h-4 text-white" />
                   ) : (
-                    <Trophy className="w-4 h-4 text-white" />
+                    <Trophy className={`w-4 h-4 ${banner.kind === 'achievement' ? 'text-slate-950' : 'text-white'}`} />
                   )}
                 </div>
               ) : (
@@ -334,9 +340,11 @@ export function GameHUD({
                       ? 'text-rose-100'
                       : banner.kind === 'escape'
                         ? 'text-emerald-100'
-                        : banner.kind === 'milestone' || banner.kind === 'smash'
-                          ? 'text-amber-50'
-                          : 'text-slate-600'
+                        : banner.kind === 'achievement'
+                          ? 'text-slate-900 font-semibold'
+                          : banner.kind === 'milestone' || banner.kind === 'smash'
+                            ? 'text-amber-50'
+                            : 'text-slate-600'
                   }`}
                 >
                   {banner.subtitle}

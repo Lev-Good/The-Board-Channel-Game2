@@ -7,10 +7,11 @@ import {
   Play,
   Settings,
   Sparkles,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { ChannelConfig, GAME_STAGES, HighScores, PlayerProgression } from '../types/game';
+import { ACHIEVEMENTS_LIST, ChannelConfig, GAME_STAGES, HighScores, PlayerProgression } from '../types/game';
 import { ChannelLogo } from './ChannelLogo';
 
 interface TitleOverlayProps {
@@ -20,6 +21,7 @@ interface TitleOverlayProps {
   isMuted: boolean;
   onStartGame: () => void;
   onOpenShop: () => void;
+  onOpenAchievements: () => void;
   onSelectStartStage: (stageId: number) => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
@@ -32,6 +34,7 @@ export function TitleOverlay({
   isMuted,
   onStartGame,
   onOpenShop,
+  onOpenAchievements,
   onSelectStartStage,
   onOpenSettings,
   onToggleMute,
@@ -149,24 +152,38 @@ export function TitleOverlay({
           </div>
 
           {/* Primary Actions */}
-          <div className="mt-4 w-full flex flex-col sm:flex-row gap-2.5">
+          <div className="mt-4 w-full space-y-2.5">
             <button
               type="button"
               onClick={onStartGame}
-              className="glossy-btn flex-1 flex items-center justify-center gap-2 min-h-[52px] px-5 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-display font-bold text-lg shadow-lg border-b-4 border-orange-700 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+              className="glossy-btn w-full flex items-center justify-center gap-2 min-h-[52px] px-5 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-display font-bold text-lg shadow-lg border-b-4 border-orange-700 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
             >
               <Play className="w-5 h-5 fill-current" />
               <span>התחל שלב {progression.selectedStartStage}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenShop}
-              className="glossy-btn flex items-center justify-center gap-2 min-h-[52px] px-4 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm sm:text-base shadow-lg border-b-4 border-sky-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
-            >
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>שדרוגים וחליפות</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenShop}
+                className="glossy-btn flex items-center justify-center gap-1.5 min-h-[46px] px-3 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs sm:text-sm shadow-md border-b-4 border-sky-800 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>דמויות ושדרוגים</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="glossy-btn flex items-center justify-center gap-1.5 min-h-[46px] px-3 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-xs sm:text-sm shadow-md border-b-4 border-amber-700 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              >
+                <Trophy className="w-4 h-4 shrink-0" />
+                <span>הישגים</span>
+                <span className="font-mono-num text-[11px] rounded-md bg-black/15 px-1.5 py-0.5">
+                  {progression.unlockedAchievements.length}/{ACHIEVEMENTS_LIST.length}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* 3D Controls Guide */}

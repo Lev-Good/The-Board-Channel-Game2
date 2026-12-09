@@ -1,10 +1,14 @@
 import { CHANNEL_DEFAULTS } from '../channelDefaults';
 import {
+  ACHIEVEMENTS_LIST,
+  AchievementId,
   AvatarSkinId,
   ChannelConfig,
+  CharacterId,
   GAME_STAGES,
   HighScores,
   PlayerProgression,
+  SPECIAL_CHARACTERS,
 } from '../types/game';
 
 const SCORES_KEY = 'arutz_haluach_runner_scores_v1';
@@ -25,6 +29,8 @@ export const DEFAULT_PROGRESSION: PlayerProgression = {
   walletCoins: 0,
   unlockedSkins: ['classic'],
   selectedSkin: 'classic',
+  unlockedCharacters: ['classic_runner'],
+  selectedCharacter: 'classic_runner',
   upgrades: {
     turbo: 0,
     magnet: 0,
@@ -34,6 +40,11 @@ export const DEFAULT_PROGRESSION: PlayerProgression = {
   },
   unlockedStage: 1,
   selectedStartStage: 1,
+  unlockedAchievements: [],
+  totalDistance: 0,
+  totalSmashes: 0,
+  totalBossesDefeated: 0,
+  bestCombo: 0,
 };
 
 export function loadHighScores(): HighScores {
@@ -75,6 +86,7 @@ export function loadProgression(existingScores?: HighScores): PlayerProgression 
         walletCoins: Math.max(0, existingScores?.totalTokens || 0),
         unlockedStage: seededStage,
         selectedStartStage: 1,
+        totalDistance: bestDist,
       };
     }
     const parsed = JSON.parse(raw) as Partial<PlayerProgression>;
@@ -83,6 +95,30 @@ export function loadProgression(existingScores?: HighScores): PlayerProgression 
       ? parsed.unlockedSkins.filter((s): s is AvatarSkinId => validSkins.includes(s))
       : ['classic'];
     if (!unlockedSkins.includes('classic')) unlockedSkins.unshift('classic');
+
+    const validCharIds = new Set<string>(SPECIAL_CHARACTERS.map((c) => c.id));
+    const unlockedCharacters: CharacterId[] = Array.isArray(parsed.unlockedCharacters)
+      ? Array.from(
+          new Set(
+            parsed.unlockedCharacters.filter((c): c is CharacterId => validCharIds.has(c))
+          )
+        )
+      : ['classic_runner'];
+    if (!unlockedCharacters.includes('classic_runner')) unlockedCharacters.unshift('classic_runner');
+
+    const selectedCharacter: CharacterId =
+      parsed.selectedCharacter && unlockedCharacters.includes(parsed.selectedCharacter)
+        ? parsed.selectedCharacter
+        : 'classic_runner';
+
+    const validAchIds = new Set<string>(ACHIEVEMENTS_LIST.map((a) => a.id));
+    const unlockedAchievements: AchievementId[] = Array.isArray(parsed.unlockedAchievements)
+      ? Array.from(
+          new Set(
+            parsed.unlockedAchievements.filter((id): id is AchievementId => validAchIds.has(id))
+          )
+        )
+      : [];
 
     const selectedSkin =
       parsed.selectedSkin && unlockedSkins.includes(parsed.selectedSkin) ? parsed.selectedSkin : 'classic';
@@ -93,6 +129,8 @@ export function loadProgression(existingScores?: HighScores): PlayerProgression 
       walletCoins: Math.max(0, Number(parsed.walletCoins) || 0),
       unlockedSkins,
       selectedSkin,
+      unlockedCharacters,
+      selectedCharacter,
       upgrades: {
         turbo: Math.min(4, Math.max(0, Number(parsed.upgrades?.turbo) || 0)),
         magnet: Math.min(4, Math.max(0, Number(parsed.upgrades?.magnet) || 0)),
@@ -102,6 +140,11 @@ export function loadProgression(existingScores?: HighScores): PlayerProgression 
       },
       unlockedStage,
       selectedStartStage,
+      unlockedAchievements,
+      totalDistance: Math.max(existingScores?.bestDistance || 0, Number(parsed.totalDistance) || 0),
+      totalSmashes: Math.max(0, Number(parsed.totalSmashes) || 0),
+      totalBossesDefeated: Math.max(0, Number(parsed.totalBossesDefeated) || 0),
+      bestCombo: Math.max(0, Number(parsed.bestCombo) || 0),
     };
   } catch {
     return DEFAULT_PROGRESSION;

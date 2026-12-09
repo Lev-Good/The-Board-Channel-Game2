@@ -11,7 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ChannelConfig, GAME_STAGES, HighScores, RunStats } from '../types/game';
+import { AchievementMeta, ChannelConfig, GAME_STAGES, HighScores, RunStats } from '../types/game';
 import { sanitizeExternalUrl } from '../utils/storage';
 import { ChannelLogo } from './ChannelLogo';
 
@@ -19,9 +19,11 @@ interface GameOverOverlayProps {
   stats: RunStats;
   highScores: HighScores;
   walletCoins: number;
+  runAchievements: AchievementMeta[];
   channelConfig: ChannelConfig;
   onPlayAgain: () => void;
   onOpenShop: () => void;
+  onOpenAchievements: () => void;
   onGoHome: () => void;
   onOpenSettings: () => void;
 }
@@ -30,9 +32,11 @@ export function GameOverOverlay({
   stats,
   highScores,
   walletCoins,
+  runAchievements,
   channelConfig,
   onPlayAgain,
   onOpenShop,
+  onOpenAchievements,
   onGoHome,
   onOpenSettings,
 }: GameOverOverlayProps) {
@@ -160,6 +164,35 @@ export function GameOverOverlay({
           </div>
         </div>
 
+        {/* Newly Unlocked Run Achievements Summary */}
+        {runAchievements.length > 0 && (
+          <div
+            className="mt-4 rounded-2xl bg-amber-50 border border-amber-200 p-3.5 animate-[statRise_400ms_ease-out_both]"
+            style={{ animationDelay: '250ms' }}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-display font-bold text-amber-900">
+              <div className="flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>נפתחו {runAchievements.length} הישגים חדשים בריצה זו!</span>
+              </div>
+              <span className="font-mono-num text-amber-700">
+                +{runAchievements.reduce((s, a) => s + a.rewardCoins, 0).toLocaleString('he-IL')} מטבעות
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {runAchievements.map((ach) => (
+                <div
+                  key={ach.id}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1 text-xs font-medium text-slate-800 border border-amber-200 shadow-xs"
+                >
+                  <span>{ach.title}</span>
+                  <span className="font-mono-num font-bold text-amber-600">+{ach.rewardCoins}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Channel Promotional Call-To-Action Block */}
         <div
           className="mt-4 rounded-2xl bg-sky-50/90 border border-sky-100 p-4 sm:p-5 animate-[statRise_420ms_ease-out_both]"
@@ -236,6 +269,16 @@ export function GameOverOverlay({
               <Coins className="w-3 h-3" />
               {walletCoins}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAchievements}
+            aria-label="הישגים"
+            className="glossy-btn flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-semibold text-sm whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          >
+            <Trophy className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">הישגים</span>
           </button>
 
           <button

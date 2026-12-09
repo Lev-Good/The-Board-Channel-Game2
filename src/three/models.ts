@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { AVATAR_SKINS, AvatarSkinId, POWER_UP_META, PowerUpType } from '../types/game';
+import {
+  AVATAR_SKINS,
+  AvatarSkinId,
+  CharacterId,
+  POWER_UP_META,
+  PowerUpType,
+  SPECIAL_CHARACTERS,
+} from '../types/game';
 
 export interface RunnerRig {
   root: THREE.Group;
@@ -22,7 +29,9 @@ export interface RunnerRig {
   shieldBubble: THREE.Mesh;
   magnetRing: THREE.Mesh;
   turboHalo: THREE.Mesh;
+  astroHalo: THREE.Mesh;
   applySkin: (skinId: AvatarSkinId) => void;
+  applyCharacter: (charId: CharacterId) => void;
 }
 
 /**
@@ -530,14 +539,196 @@ export function createRunnerRig(emblemTexture: THREE.Texture): RunnerRig {
   turboHalo.visible = false;
   root.add(turboHalo);
 
+  // 8. Special Character 3D Accessory Rigs
+  // 8a. Shadow Ninja: crossed energy katanas on back + crimson headband & face mask
+  const ninjaBackGroup = new THREE.Group();
+  ninjaBackGroup.position.set(0, 1.08, 0.24);
+  ninjaBackGroup.visible = false;
+  bodyPivot.add(ninjaBackGroup);
+
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xfef2f2,
+    emissive: 0xef4444,
+    emissiveIntensity: 0.9,
+    metalness: 0.85,
+    roughness: 0.15,
+  });
+  for (const side of [-1, 1]) {
+    const scabbard = new THREE.Group();
+    scabbard.rotation.z = side * 0.56;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.08, 0.035), bladeMat);
+    blade.position.y = 0.08;
+    scabbard.add(blade);
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 8), deepNavyMat);
+    hilt.position.y = 0.68;
+    scabbard.add(hilt);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.08), amberGoldMat);
+    guard.position.y = 0.57;
+    scabbard.add(guard);
+    ninjaBackGroup.add(scabbard);
+  }
+
+  const ninjaHeadGroup = new THREE.Group();
+  ninjaHeadGroup.visible = false;
+  headGroup.add(ninjaHeadGroup);
+
+  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.036, 8, 22), coralMat);
+  headband.rotation.x = Math.PI / 2;
+  headband.position.y = 0.1;
+  ninjaHeadGroup.add(headband);
+
+  for (const side of [-1, 1]) {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.025, 0.44), coralMat);
+    tail.position.set(side * 0.09, 0.06, 0.41);
+    tail.rotation.y = side * 0.28;
+    tail.rotation.x = -0.25;
+    ninjaHeadGroup.add(tail);
+  }
+  const ninjaMask = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.242, 0.23, 0.15, 18, 1, false, -Math.PI * 0.45, Math.PI * 0.9),
+    deepNavyMat
+  );
+  ninjaMask.position.set(0, -0.08, -0.01);
+  ninjaMask.rotation.y = Math.PI;
+  ninjaHeadGroup.add(ninjaMask);
+
+  // 8b. Cyber Bot X-9: glowing LED visor, twin antennae, chest reactor core & armor pauldrons
+  const robotBodyGroup = new THREE.Group();
+  robotBodyGroup.visible = false;
+  bodyPivot.add(robotBodyGroup);
+
+  const chestReactor = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.026, 8, 18), cyanGlowMat);
+  chestReactor.position.set(0, 1.12, -0.245);
+  robotBodyGroup.add(chestReactor);
+
+  const chestCoreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), cyanGlowMat);
+  chestCoreOrb.position.set(0, 1.12, -0.24);
+  robotBodyGroup.add(chestCoreOrb);
+
+  for (const side of [-1, 1]) {
+    const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.28), brushedMetalMat);
+    pauldron.position.set(side * 0.42, 1.38, 0);
+    pauldron.rotation.z = side * -0.22;
+    robotBodyGroup.add(pauldron);
+  }
+
+  const robotHeadGroup = new THREE.Group();
+  robotHeadGroup.visible = false;
+  headGroup.add(robotHeadGroup);
+
+  const ledVisor = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.09, 0.12), cyanGlowMat);
+  ledVisor.position.set(0, 0.025, -0.205);
+  robotHeadGroup.add(ledVisor);
+
+  for (const side of [-1, 1]) {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.24, 8), brushedMetalMat);
+    stalk.position.set(side * 0.16, 0.34, 0.02);
+    stalk.rotation.z = side * -0.18;
+    robotHeadGroup.add(stalk);
+
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), cyanGlowMat);
+    tip.position.set(side * 0.185, 0.45, 0.02);
+    robotHeadGroup.add(tip);
+  }
+
+  // 8c. Astro Hover: rotating cosmic halo ring behind shoulders + cosmic star crest + hover rings
+  const astroBodyGroup = new THREE.Group();
+  astroBodyGroup.visible = false;
+  bodyPivot.add(astroBodyGroup);
+
+  const astroHalo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.038, 10, 32), cyanGlowMat);
+  astroHalo.position.set(0, 1.18, 0.24);
+  astroBodyGroup.add(astroHalo);
+
+  const astroInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.022, 8, 28), amberGoldMat);
+  astroInnerRing.position.set(0, 1.18, 0.24);
+  astroBodyGroup.add(astroInnerRing);
+
+  const astroFootRings: THREE.Mesh[] = [];
+  for (const leg of [leftLeg, rightLeg]) {
+    const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 8, 18), cyanGlowMat);
+    hoverRing.rotation.x = Math.PI / 2;
+    hoverRing.position.set(0, -0.69, -0.05);
+    hoverRing.visible = false;
+    leg.add(hoverRing);
+    astroFootRings.push(hoverRing);
+  }
+
+  // 8d. Acrobat Hopper: golden spring coils on legs + twin helmet speed wings
+  const acrobatSpringCoils: THREE.Mesh[] = [];
+  for (const leg of [leftLeg, rightLeg]) {
+    const spring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 8, 18), amberGoldMat);
+    spring.rotation.x = Math.PI / 2;
+    spring.position.set(0, -0.44, 0);
+    spring.visible = false;
+    leg.add(spring);
+    acrobatSpringCoils.push(spring);
+  }
+
+  const acrobatHeadGroup = new THREE.Group();
+  acrobatHeadGroup.visible = false;
+  headGroup.add(acrobatHeadGroup);
+
+  for (const side of [-1, 1]) {
+    const earWing = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.26), amberGoldMat);
+    earWing.position.set(side * 0.28, 0.14, 0.08);
+    earWing.rotation.z = side * -0.45;
+    earWing.rotation.x = 0.25;
+    acrobatHeadGroup.add(earWing);
+  }
+
+  let activeSkinId: AvatarSkinId = 'classic';
+  let activeCharacterId: CharacterId = 'classic_runner';
+
+  const applyPalette = (
+    primaryHex: string,
+    accentHex: string,
+    trimHex: string,
+    helmetHex: string,
+    glowHex: string
+  ) => {
+    jacketMat.color.set(primaryHex);
+    coralMat.color.set(accentHex);
+    deepNavyMat.color.set(trimHex);
+    helmetMat.color.set(helmetHex);
+    cyanGlowMat.color.set(glowHex);
+    cyanGlowMat.emissive.set(glowHex);
+  };
+
   const applySkin = (skinId: AvatarSkinId) => {
-    const skin = AVATAR_SKINS.find((s) => s.id === skinId) || AVATAR_SKINS[0];
-    jacketMat.color.set(skin.primaryHex);
-    coralMat.color.set(skin.accentHex);
-    deepNavyMat.color.set(skin.trimHex);
-    helmetMat.color.set(skin.helmetHex);
-    cyanGlowMat.color.set(skin.glowHex);
-    cyanGlowMat.emissive.set(skin.glowHex);
+    activeSkinId = skinId;
+    if (activeCharacterId === 'classic_runner') {
+      const skin = AVATAR_SKINS.find((s) => s.id === skinId) || AVATAR_SKINS[0];
+      applyPalette(skin.primaryHex, skin.accentHex, skin.trimHex, skin.helmetHex, skin.glowHex);
+    }
+  };
+
+  const applyCharacter = (charId: CharacterId) => {
+    activeCharacterId = charId;
+    const isClassic = charId === 'classic_runner';
+    const isNinja = charId === 'shadow_ninja';
+    const isRobot = charId === 'cyber_bot';
+    const isAstro = charId === 'astro_hover';
+    const isAcrobat = charId === 'acrobat_hopper';
+
+    packGroup.visible = !isNinja && !isAstro;
+    crest.visible = !isNinja && !isRobot;
+    scarfGroup.visible = isClassic || isAcrobat;
+    ninjaBackGroup.visible = isNinja;
+    ninjaHeadGroup.visible = isNinja;
+    robotBodyGroup.visible = isRobot;
+    robotHeadGroup.visible = isRobot;
+    astroBodyGroup.visible = isAstro;
+    acrobatHeadGroup.visible = isAcrobat;
+    for (const r of astroFootRings) r.visible = isAstro;
+    for (const s of acrobatSpringCoils) s.visible = isAcrobat;
+
+    if (isClassic) {
+      applySkin(activeSkinId);
+    } else {
+      const meta = SPECIAL_CHARACTERS.find((c) => c.id === charId) || SPECIAL_CHARACTERS[0];
+      applyPalette(meta.primaryHex, meta.accentHex, meta.trimHex, meta.helmetHex, meta.glowHex);
+    }
   };
 
   return {
@@ -561,7 +752,9 @@ export function createRunnerRig(emblemTexture: THREE.Texture): RunnerRig {
     shieldBubble,
     magnetRing,
     turboHalo,
+    astroHalo,
     applySkin,
+    applyCharacter,
   };
 }
 
@@ -1054,100 +1247,115 @@ export interface ChaserDroneRig {
 export function createChaserDroneRig(): ChaserDroneRig {
   const group = new THREE.Group();
   group.visible = false;
+  group.scale.setScalar(1.55);
 
   const hullMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f172a,
+    color: 0x334155,
     roughness: 0.28,
-    metalness: 0.72,
-    clearcoat: 0.7,
+    metalness: 0.65,
+    clearcoat: 0.75,
   });
   const crimsonArmorMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdc2626,
-    roughness: 0.25,
-    metalness: 0.25,
-    clearcoat: 0.85,
+    color: 0xef4444,
+    emissive: 0x7f1d1d,
+    emissiveIntensity: 0.45,
+    roughness: 0.22,
+    metalness: 0.2,
+    clearcoat: 0.9,
   });
   const metalMat = new THREE.MeshStandardMaterial({
-    color: 0x94a3b8,
-    roughness: 0.28,
+    color: 0xe2e8f0,
+    roughness: 0.25,
     metalness: 0.85,
   });
   const eyeMat = new THREE.MeshStandardMaterial({
     color: 0xff2e43,
     emissive: 0xff2e43,
-    emissiveIntensity: 1.5,
-    roughness: 0.15,
+    emissiveIntensity: 2.2,
+    roughness: 0.1,
   });
   const beaconMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    emissive: 0xef4444,
-    emissiveIntensity: 1.4,
-    roughness: 0.2,
+    color: 0xfbbf24,
+    emissive: 0xff5a36,
+    emissiveIntensity: 1.8,
+    roughness: 0.15,
+  });
+  const coreGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
   });
 
   // Main armored chassis
-  const core = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 1.08), hullMat);
+  const core = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.18), hullMat);
   core.castShadow = true;
   group.add(core);
 
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.82), crimsonArmorMat);
-  hood.position.set(0, 0.28, 0.04);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.26, 0.9), crimsonArmorMat);
+  hood.position.set(0, 0.32, 0.04);
   group.add(hood);
 
-  // Forward scanner visor & cyclops eye (-Z faces the runner)
-  const visorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.14), metalMat);
-  visorFrame.position.set(0, 0.02, -0.54);
+  // Underbelly glowing cyan reactor core for crisp silhouette contrast
+  const underCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.14, 14), coreGlowMat);
+  underCore.position.set(0, -0.26, -0.1);
+  group.add(underCore);
+
+  // Forward scanner visor & bold cyclops eye (-Z faces the runner when rotated PI)
+  const visorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.28, 0.16), metalMat);
+  visorFrame.position.set(0, 0.02, -0.59);
   group.add(visorFrame);
 
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), eyeMat);
-  eye.scale.set(1.35, 0.8, 0.6);
-  eye.position.set(0, 0.02, -0.6);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), eyeMat);
+  eye.scale.set(1.55, 0.85, 0.65);
+  eye.position.set(0, 0.02, -0.66);
   group.add(eye);
 
   // Top siren beacon
-  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.18, 12), beaconMat);
-  beacon.position.set(0, 0.46, 0.05);
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.24, 12), beaconMat);
+  beacon.position.set(0, 0.54, 0.05);
   group.add(beacon);
 
-  // Side outrigger arms & twin spinning turbo rotors
+  // Side outrigger arms, thruster pods & twin spinning turbo rotors
   const rotors: THREE.Mesh[] = [];
-  const rotorGeo = new THREE.BoxGeometry(0.95, 0.04, 0.12);
+  const rotorGeo = new THREE.BoxGeometry(1.05, 0.05, 0.14);
   const shroudMat = new THREE.MeshStandardMaterial({
-    color: 0xef4444,
-    emissive: 0xef4444,
-    emissiveIntensity: 0.65,
-    roughness: 0.3,
+    color: 0xff5a36,
+    emissive: 0xff5a36,
+    emissiveIntensity: 1.05,
+    roughness: 0.25,
   });
 
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.11, 0.22), metalMat);
-    arm.position.set(side * 0.78, 0.08, 0.02);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.13, 0.24), metalMat);
+    arm.position.set(side * 0.84, 0.08, 0.02);
     arm.rotation.z = side * 0.16;
     group.add(arm);
 
-    const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.045, 8, 20), shroudMat);
+    const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.055, 8, 22), shroudMat);
     shroud.rotation.x = Math.PI / 2;
-    shroud.position.set(side * 1.05, 0.15, 0.02);
+    shroud.position.set(side * 1.12, 0.16, 0.02);
     group.add(shroud);
 
     const rotor = new THREE.Mesh(rotorGeo, metalMat);
-    rotor.position.set(side * 1.05, 0.15, 0.02);
+    rotor.position.set(side * 1.12, 0.16, 0.02);
     group.add(rotor);
     rotors.push(rotor);
+
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.26, 10), crimsonArmorMat);
+    pod.position.set(side * 0.58, -0.22, -0.18);
+    group.add(pod);
   }
 
   // Forward crimson searchlight cone (-Z)
-  const coneGeo = new THREE.ConeGeometry(1.15, 4.2, 18, 1, true);
+  const coneGeo = new THREE.ConeGeometry(1.25, 4.4, 18, 1, true);
   coneGeo.rotateX(-Math.PI / 2);
   const coneMat = new THREE.MeshBasicMaterial({
     color: 0xef4444,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const searchCone = new THREE.Mesh(coneGeo, coneMat);
-  searchCone.position.set(0, -0.35, -2.55);
+  searchCone.position.set(0, -0.38, -2.65);
   searchCone.rotation.x = -0.22;
   group.add(searchCone);
 
@@ -1157,7 +1365,7 @@ export function createChaserDroneRig(): ChaserDroneRig {
   const laserBeamMat = new THREE.MeshBasicMaterial({
     color: 0xef4444,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.45,
     depthWrite: false,
   });
   const laserStrip = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 28), laserBeamMat);

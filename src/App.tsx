@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AchievementsModal } from './components/AchievementsModal';
 import { AvatarShopModal } from './components/AvatarShopModal';
 import { ChannelSettingsModal } from './components/ChannelSettingsModal';
 import { GameCanvas, GameControllerRef } from './components/GameCanvas';
@@ -13,8 +14,11 @@ import { PauseOverlay } from './components/PauseOverlay';
 import { TitleOverlay } from './components/TitleOverlay';
 import {
   AVATAR_SKINS,
+  AchievementId,
+  AchievementMeta,
   AvatarSkinId,
   ChannelConfig,
+  CharacterId,
   GAME_STAGES,
   GameState,
   HighScores,
@@ -22,9 +26,11 @@ import {
   PlayerProgression,
   PowerUpBannerEvent,
   RunStats,
+  SPECIAL_CHARACTERS,
   UPGRADE_META_LIST,
   UpgradeId,
 } from './types/game';
+import { findNewlyUnlockedAchievements } from './utils/achievements';
 import { arcadeAudio } from './utils/audio';
 import {
   loadChannelConfig,
@@ -69,14 +75,44 @@ export default function App() {
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [runUnlockedAchievements, setRunUnlockedAchievements] = useState<AchievementMeta[]>([]);
   const [launchToast, setLaunchToast] = useState<{ key: number; stage: number; name: string } | null>(null);
   const [banner, setBanner] = useState<PowerUpBannerEvent | null>(null);
 
   const controllerRef = useRef<GameControllerRef | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const launchTimerRef = useRef<number | null>(null);
+  const achBannerSeqRef = useRef(10000);
+  const highScoresRef = useRef<HighScores>(highScores);
+  const progressionRef = useRef<PlayerProgression>(progression);
+  const unlockedAchRef = useRef<Set<AchievementId>>(new Set(progression.unlockedAchievements));
+
+  highScoresRef.current = highScores;
+  progressionRef.current = progression;
 
   useEffect(() => {
+    // Sync retroactive achievements for returning players with existing HighScores
+    const retroactive = findNewlyUnlockedAchievements(unlockedAchRef.current, {
+      progression: progressionRef.current,
+      highScores: highScoresRef.current,
+    });
+    if (retroactive.length > 0) {
+      retroactive.forEach((a) => unlockedAchRef.current.add(a.id));
+      const bonus = retroactive.reduce((sum, a) => sum + a.rewardCoins, 0);
+      setProgression((prev) => {
+        const next: PlayerProgression = {
+          ...prev,
+          walletCoins: prev.walletCoins + bonus,
+          unlockedAchievements: Array.from(
+            new Set([...prev.unlockedAchievements, ...retroactive.map((a) => a.id)])
+          ),
+        };
+        saveProgression(next);
+        return next;
+      });
+    }
+
     return () => {
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
@@ -98,6 +134,7 @@ export default function App() {
   const handleStartGame = useCallback(() => {
     arcadeAudio.playClick();
     clearBanner();
+    setRunUnlockedAchievements([]);
     const startStage = progression.selectedStartStage;
     const stageMeta = GAME_STAGES[startStage - 1] || GAME_STAGES[0];
     setStats({
@@ -175,11 +212,37 @@ export default function App() {
     });
   }, []);
 
+  const handleBuyOrEquipCharacter = useCallback((charId: CharacterId) => {
+    setProgression((prev) => {
+      if (prev.unlockedCharacters.includes(charId)) {
+        arcadeAudio.playClick();
+        const next: PlayerProgression = { ...prev, selectedCharacter: charId };
+        saveProgression(next);
+        return next;
+      }
+      const meta = SPECIAL_CHARACTERS.find((c) => c.id === charId);
+      if (!meta || prev.walletCoins < meta.price) return prev;
+      arcadeAudio.playPowerUp();
+      const next: PlayerProgression = {
+        ...prev,
+        walletCoins: prev.walletCoins - meta.price,
+        unlockedCharacters: [...prev.unlockedCharacters, charId],
+        selectedCharacter: charId,
+      };
+      saveProgression(next);
+      return next;
+    });
+  }, []);
+
   const handleBuyOrEquipSkin = useCallback((skinId: AvatarSkinId) => {
     setProgression((prev) => {
       if (prev.unlockedSkins.includes(skinId)) {
         arcadeAudio.playClick();
-        const next = { ...prev, selectedSkin: skinId };
+        const next: PlayerProgression = {
+          ...prev,
+          selectedSkin: skinId,
+          selectedCharacter: 'classic_runner',
+        };
         saveProgression(next);
         return next;
       }
@@ -191,6 +254,7 @@ export default function App() {
         walletCoins: prev.walletCoins - meta.price,
         unlockedSkins: [...prev.unlockedSkins, skinId],
         selectedSkin: skinId,
+        selectedCharacter: 'classic_runner',
       };
       saveProgression(next);
       return next;
@@ -219,6 +283,44 @@ export default function App() {
     });
   }, []);
 
+  const handleStatsUpdate = useCallback(
+    (nextStats: RunStats) => {
+      setStats(nextStats);
+      const newlyUnlocked = findNewlyUnlockedAchievements(unlockedAchRef.current, {
+        progression: progressionRef.current,
+        highScores: highScoresRef.current,
+        activeRunStats: nextStats,
+      });
+      if (newlyUnlocked.length > 0) {
+        newlyUnlocked.forEach((a) => unlockedAchRef.current.add(a.id));
+        const bonusCoins = newlyUnlocked.reduce((sum, a) => sum + a.rewardCoins, 0);
+        setProgression((prev) => {
+          const next: PlayerProgression = {
+            ...prev,
+            walletCoins: prev.walletCoins + bonusCoins,
+            unlockedAchievements: Array.from(
+              new Set([...prev.unlockedAchievements, ...newlyUnlocked.map((a) => a.id)])
+            ),
+          };
+          saveProgression(next);
+          return next;
+        });
+        setRunUnlockedAchievements((prev) => [...prev, ...newlyUnlocked]);
+        arcadeAudio.playNewRecord();
+        handlePowerUpBanner({
+          id: achBannerSeqRef.current++,
+          kind: 'achievement',
+          title:
+            newlyUnlocked.length === 1
+              ? `הישג נפתח: ${newlyUnlocked[0].title}`
+              : `נפתחו ${newlyUnlocked.length} הישגים חדשים!`,
+          subtitle: `+${bonusCoins.toLocaleString('he-IL')} מטבעות בונוס נוספו לארנק!`,
+        });
+      }
+    },
+    [handlePowerUpBanner]
+  );
+
   const handleEndingStart = useCallback(() => {
     clearBanner();
     setLaunchToast(null);
@@ -228,29 +330,47 @@ export default function App() {
   const handleGameOver = useCallback(
     (finalStats: RunStats) => {
       clearBanner();
-      setHighScores((prev) => {
-        const isNewRecord = finalStats.score > prev.bestScore && finalStats.score > 0;
-        if (isNewRecord) {
-          arcadeAudio.playNewRecord();
-        }
-        const updated: HighScores = {
-          bestScore: Math.max(prev.bestScore, finalStats.score),
-          bestDistance: Math.max(prev.bestDistance, finalStats.distance),
-          totalTokens: prev.totalTokens + finalStats.tokensCollected,
-          totalRuns: prev.totalRuns + 1,
-        };
-        saveHighScores(updated);
-        setStats({ ...finalStats, isNewRecord });
-        return updated;
-      });
+      const prevScores = highScoresRef.current;
+      const isNewRecord = finalStats.score > prevScores.bestScore && finalStats.score > 0;
+      if (isNewRecord) {
+        arcadeAudio.playNewRecord();
+      }
+      const updatedScores: HighScores = {
+        bestScore: Math.max(prevScores.bestScore, finalStats.score),
+        bestDistance: Math.max(prevScores.bestDistance, finalStats.distance),
+        totalTokens: prevScores.totalTokens + finalStats.tokensCollected,
+        totalRuns: prevScores.totalRuns + 1,
+      };
+      saveHighScores(updatedScores);
+      setHighScores(updatedScores);
+      setStats({ ...finalStats, isNewRecord });
+
       setProgression((prev) => {
-        const next: PlayerProgression = {
+        const nextBase: PlayerProgression = {
           ...prev,
           walletCoins: prev.walletCoins + Math.max(0, finalStats.coinsEarned),
           unlockedStage: Math.max(prev.unlockedStage, finalStats.stage),
+          totalDistance: prev.totalDistance + Math.max(0, finalStats.distance),
+          totalSmashes: prev.totalSmashes + Math.max(0, finalStats.totalSmashesInRun ?? 0),
+          totalBossesDefeated:
+            prev.totalBossesDefeated + Math.max(0, finalStats.bossesDefeatedInRun ?? 0),
+          bestCombo: Math.max(prev.bestCombo, finalStats.maxCombo),
         };
-        saveProgression(next);
-        return next;
+        const newlyAtEnd = findNewlyUnlockedAchievements(unlockedAchRef.current, {
+          progression: nextBase,
+          highScores: updatedScores,
+        });
+        if (newlyAtEnd.length > 0) {
+          newlyAtEnd.forEach((a) => unlockedAchRef.current.add(a.id));
+          const bonusCoins = newlyAtEnd.reduce((sum, a) => sum + a.rewardCoins, 0);
+          nextBase.walletCoins += bonusCoins;
+          nextBase.unlockedAchievements = Array.from(
+            new Set([...nextBase.unlockedAchievements, ...newlyAtEnd.map((a) => a.id)])
+          );
+          setRunUnlockedAchievements((prevRun) => [...prevRun, ...newlyAtEnd]);
+        }
+        saveProgression(nextBase);
+        return nextBase;
       });
       setGameState('GAME_OVER');
     },
@@ -271,11 +391,12 @@ export default function App() {
         runId={runId}
         bestScore={highScores.bestScore}
         selectedSkin={progression.selectedSkin}
+        selectedCharacter={progression.selectedCharacter}
         upgrades={progression.upgrades}
         startingStage={progression.selectedStartStage}
         channelConfig={channelConfig}
         controllerRef={controllerRef}
-        onStatsUpdate={setStats}
+        onStatsUpdate={handleStatsUpdate}
         onPowerUpBanner={handlePowerUpBanner}
         onStageUnlocked={handleStageUnlocked}
         onEndingStart={handleEndingStart}
@@ -353,6 +474,10 @@ export default function App() {
             arcadeAudio.playClick();
             setShopOpen(true);
           }}
+          onOpenAchievements={() => {
+            arcadeAudio.playClick();
+            setAchievementsOpen(true);
+          }}
           onSelectStartStage={handleSelectStartStage}
           onOpenSettings={() => {
             arcadeAudio.playClick();
@@ -378,11 +503,16 @@ export default function App() {
           stats={stats}
           highScores={highScores}
           walletCoins={progression.walletCoins}
+          runAchievements={runUnlockedAchievements}
           channelConfig={channelConfig}
           onPlayAgain={handleStartGame}
           onOpenShop={() => {
             arcadeAudio.playClick();
             setShopOpen(true);
+          }}
+          onOpenAchievements={() => {
+            arcadeAudio.playClick();
+            setAchievementsOpen(true);
           }}
           onGoHome={handleGoHome}
           onOpenSettings={() => {
@@ -392,15 +522,28 @@ export default function App() {
         />
       )}
 
-      {/* Avatar Upgrades & Skins Store Modal */}
+      {/* Avatar Upgrades, Special Characters & Skins Store Modal */}
       {shopOpen && (
         <AvatarShopModal
           progression={progression}
+          onBuyOrEquipCharacter={handleBuyOrEquipCharacter}
           onBuyOrEquipSkin={handleBuyOrEquipSkin}
           onUpgradeSkill={handleUpgradeSkill}
           onClose={() => {
             arcadeAudio.playClick();
             setShopOpen(false);
+          }}
+        />
+      )}
+
+      {/* Achievements & Coin Rewards Modal */}
+      {achievementsOpen && (
+        <AchievementsModal
+          progression={progression}
+          highScores={highScores}
+          onClose={() => {
+            arcadeAudio.playClick();
+            setAchievementsOpen(false);
           }}
         />
       )}
