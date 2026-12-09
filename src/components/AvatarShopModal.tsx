@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AVATAR_SKINS,
   AvatarSkinId,
@@ -88,11 +88,47 @@ export function AvatarShopModal({
   const [previewChar, setPreviewChar] = useState<CharacterId>(progression.selectedCharacter);
   const [previewSkin, setPreviewSkin] = useState<AvatarSkinId>(progression.selectedSkin);
   const [autoSpin, setAutoSpin] = useState(true);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashConfirmation = (msg: string) => {
+    setStatusFeedback(msg);
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setStatusFeedback(null);
+      feedbackTimerRef.current = null;
+    }, 2800);
+  };
 
   const activePreviewCharMeta =
     SPECIAL_CHARACTERS.find((c) => c.id === previewChar) || SPECIAL_CHARACTERS[0];
   const activePreviewSkinMeta =
     AVATAR_SKINS.find((s) => s.id === previewSkin) || AVATAR_SKINS[0];
+  const equippedCharMeta =
+    SPECIAL_CHARACTERS.find((c) => c.id === progression.selectedCharacter) || SPECIAL_CHARACTERS[0];
+  const equippedSkinMeta =
+    AVATAR_SKINS.find((s) => s.id === progression.selectedSkin) || AVATAR_SKINS[0];
+
+  const canQuickApplyChar =
+    activeTab === 'characters' &&
+    progression.unlockedCharacters.includes(previewChar) &&
+    progression.selectedCharacter !== previewChar;
+
+  const canQuickApplySkin =
+    activeTab === 'skins' &&
+    progression.unlockedSkins.includes(previewSkin) &&
+    (progression.selectedCharacter !== 'classic_runner' ||
+      progression.selectedSkin !== previewSkin);
 
   const previewTitle =
     previewChar === 'classic_runner' && activeTab === 'skins'
@@ -287,6 +323,11 @@ export function AvatarShopModal({
                             e.stopPropagation();
                             setPreviewChar(char.id);
                             onBuyOrEquipCharacter(char.id);
+                            flashConfirmation(
+                              isUnlocked
+                                ? `נבחרה דמות: ${char.name}`
+                                : `נפתחה ונבחרה דמות: ${char.name}!`
+                            );
                           }}
                           className={`glossy-btn flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 ${
                             isEquipped
@@ -359,7 +400,10 @@ export function AvatarShopModal({
                       <button
                         type="button"
                         disabled={isMax || !canAfford}
-                        onClick={() => onUpgradeSkill(item.id)}
+                        onClick={() => {
+                          onUpgradeSkill(item.id);
+                          flashConfirmation(`שודרג בהצלחה: ${item.title}!`);
+                        }}
                         className={`glossy-btn flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 ${
                           isMax
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
@@ -447,6 +491,11 @@ export function AvatarShopModal({
                               setPreviewChar('classic_runner');
                               setPreviewSkin(skin.id);
                               onBuyOrEquipSkin(skin.id);
+                              flashConfirmation(
+                                isUnlocked
+                                  ? `נבחרה חליפה: ${skin.name}`
+                                  : `נפתחה ונבחרה חליפה: ${skin.name}!`
+                              );
                             }}
                             className={`glossy-btn mt-3 w-full flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl font-display font-bold text-xs sm:text-sm ${
                               isEquipped
@@ -481,6 +530,47 @@ export function AvatarShopModal({
               )}
             </div>
           </div>
+        </div>
+
+        {/* Bottom Confirmation Footer */}
+        <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {statusFeedback ? (
+            <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 animate-[fadeIn_160ms_ease-out]">
+              <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span>{statusFeedback}</span>
+            </div>
+          ) : (
+            <div className="text-xs sm:text-sm text-slate-600">
+              דמות פעילה למשחק:{' '}
+              <strong className="font-display text-slate-900">
+                {progression.selectedCharacter === 'classic_runner'
+                  ? `${equippedCharMeta.name} (${equippedSkinMeta.name})`
+                  : equippedCharMeta.name}
+              </strong>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (canQuickApplyChar) {
+                onBuyOrEquipCharacter(previewChar);
+              } else if (canQuickApplySkin) {
+                onBuyOrEquipSkin(previewSkin);
+              }
+              onClose();
+            }}
+            className="glossy-btn flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm sm:text-base shadow-md border-b-4 border-emerald-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            <Check className="w-5 h-5 shrink-0" />
+            <span>
+              {canQuickApplyChar
+                ? `אישור ובחירה ב״${activePreviewCharMeta.name}״`
+                : canQuickApplySkin
+                  ? `אישור ובחירה ב״${activePreviewSkinMeta.name}״`
+                  : 'אישור וחזרה'}
+            </span>
+          </button>
         </div>
       </div>
     </div>
