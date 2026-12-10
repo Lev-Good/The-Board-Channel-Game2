@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AvatarShopModal } from './components/AvatarShopModal';
+import { ChannelAuthGate } from './components/ChannelAuthGate';
 import { ChannelSettingsModal } from './components/ChannelSettingsModal';
 import { GameCanvas, GameControllerRef } from './components/GameCanvas';
 import { GameHUD } from './components/GameHUD';
@@ -34,6 +35,17 @@ import {
 } from './types/game';
 import { findNewlyUnlockedAchievements } from './utils/achievements';
 import { MusicMood, arcadeAudio } from './utils/audio';
+import {
+  HaluachUserProfile,
+  VIDEO_BONUS_COINS,
+  claimVideoBonus,
+  clearSavedHaluachUid,
+  extractUidFromUrl,
+  getSavedHaluachUid,
+  saveGameScore,
+  saveHaluachUid,
+  verifyHaluachUser,
+} from './utils/haluachApi';
 import {
   loadChannelConfig,
   loadHighScores,
@@ -93,6 +105,16 @@ export default function App() {
   const [floatingPopups, setFloatingPopups] = useState<FloatingPopupEvent[]>([]);
   const [showTutorial, setShowTutorial] = useState(false);
 
+  // Haluach channel membership & 5-video bonus state
+  const [haluachUser, setHaluachUser] = useState<HaluachUserProfile | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isClaimingBonus, setIsClaimingBonus] = useState<boolean>(false);
+  const [isRefreshingUser, setIsRefreshingUser] = useState<boolean>(false);
+  const [bonusNotice, setBonusNotice] = useState<string | null>(null);
+  const haluachUserRef = useRef<HaluachUserProfile | null>(null);
+  haluachUserRef.current = haluachUser;
+
   const controllerRef = useRef<GameControllerRef | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const launchTimerRef = useRef<number | null>(null);
@@ -151,6 +173,125 @@ export default function App() {
       popupTimers.clear();
     };
   }, []);
+
+  // Auto-verify Haluach channel user from URL ?uid= or saved localStorage
+  useEffect(() => {
+    let cancelled = false;
+    async function initAuth() {
+      const candidate = extractUidFromUrl() || getSavedHaluachUid();
+      if (!candidate) {
+        if (!cancelled) setIsCheckingAuth(false);
+        return;
+      }
+      setIsCheckingAuth(true);
+      try {
+        const profile = await verifyHaluachUser(candidate);
+        if (cancelled) return;
+        if (profile) {
+          saveHaluachUid(profile.user_id);
+          setHaluachUser(profile);
+          setAuthError(null);
+        } else {
+          clearSavedHaluachUid();
+          setHaluachUser(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setAuthError('שגיאת תקשורת מול שרת ערוץ הלוח. נסה שוב.');
+        }
+      } finally {
+        if (!cancelled) setIsCheckingAuth(false);
+      }
+    }
+    initAuth();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleVerifyIdentifier = useCallback(async (identifier: string) => {
+    setIsCheckingAuth(true);
+    setAuthError(null);
+    try {
+      const profile = await verifyHaluachUser(identifier);
+      if (profile) {
+        saveHaluachUid(profile.user_id);
+        setHaluachUser(profile);
+        arcadeAudio.playPowerUp();
+      } else {
+        setAuthError(
+          'לא נמצא משתמש רשום בערוץ הלוח עם הפרטים האלו. היכנס קודם לערוץ הלוח כדי להירשם ולהסתנכרן.'
+        );
+      }
+    } catch {
+      setAuthError('שגיאת תקשורת מול שרת ערוץ הלוח. נסה שוב בעוד רגע.');
+    } finally {
+      setIsCheckingAuth(false);
+    }
+  }, []);
+
+  const handleRefreshHaluachUser = useCallback(async () => {
+    const uid = haluachUserRef.current?.user_id;
+    if (!uid) return;
+    setIsRefreshingUser(true);
+    try {
+      const profile = await verifyHaluachUser(uid);
+      if (profile) {
+        setHaluachUser(profile);
+      }
+    } finally {
+      setIsRefreshingUser(false);
+    }
+  }, []);
+
+  const handleLogoutHaluachUser = useCallback(() => {
+    clearSavedHaluachUid();
+    setHaluachUser(null);
+    setBonusNotice(null);
+    setAuthError(null);
+    setGameState('TITLE_MENU');
+  }, []);
+
+  const handleClaimVideoBonus = useCallback(async () => {
+    const user = haluachUserRef.current;
+    if (!user || isClaimingBonus) return;
+    setIsClaimingBonus(true);
+    setBonusNotice(null);
+    try {
+      const res = await claimVideoBonus(user.user_id);
+      if (res.claimed) {
+        const added = res.bonus_coins || VIDEO_BONUS_COINS;
+        arcadeAudio.playNewRecord();
+        setProgression((prev) => {
+          const next: PlayerProgression = {
+            ...prev,
+            walletCoins: prev.walletCoins + added,
+          };
+          saveProgression(next);
+          return next;
+        });
+        setHaluachUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                videos_watched: res.videos_watched ?? prev.videos_watched,
+                game_bonus_claimed_count:
+                  res.game_bonus_claimed_count ?? prev.game_bonus_claimed_count + 1,
+                available_video_bonuses: res.available_video_bonuses ?? 0,
+                videos_for_next_bonus: res.videos_for_next_bonus ?? 5,
+              }
+            : null
+        );
+        setBonusNotice(`🎉 קיבלת +${added} מטבעות בונוס חינם לארנק!`);
+      } else {
+        setBonusNotice('צפה ב-5 סרטונים בערוץ הלוח כדי לפתוח בונוס חינם.');
+      }
+    } catch {
+      setBonusNotice('שגיאה בקבלת הבונוס. נסה שוב.');
+    } finally {
+      setIsClaimingBonus(false);
+    }
+  }, [isClaimingBonus]);
 
   // Adaptive music mood synced with game state, boss chases, smash blitz & turbo
   const isBossChase = Boolean(stats.chase?.active);
@@ -447,6 +588,10 @@ export default function App() {
       setHighScores(updatedScores);
       setStats({ ...finalStats, isNewRecord });
 
+      if (haluachUserRef.current?.user_id && finalStats.score > 0) {
+        saveGameScore(haluachUserRef.current.user_id, finalStats.score);
+      }
+
       setProgression((prev) => {
         const nextBase: PlayerProgression = {
           ...prev,
@@ -588,6 +733,10 @@ export default function App() {
           channelConfig={channelConfig}
           highScores={highScores}
           progression={progression}
+          haluachUser={haluachUser}
+          isClaimingBonus={isClaimingBonus}
+          isRefreshingUser={isRefreshingUser}
+          bonusNotice={bonusNotice}
           isMuted={isMuted}
           isMusicMuted={isMusicMuted}
           onStartGame={handleStartGame}
@@ -606,6 +755,19 @@ export default function App() {
           }}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
+          onClaimVideoBonus={handleClaimVideoBonus}
+          onRefreshHaluachUser={handleRefreshHaluachUser}
+          onLogoutHaluachUser={handleLogoutHaluachUser}
+        />
+      )}
+
+      {/* Haluach Channel Membership Gate */}
+      {!haluachUser && (
+        <ChannelAuthGate
+          channelConfig={channelConfig}
+          isChecking={isCheckingAuth}
+          errorMessage={authError}
+          onVerifyIdentifier={handleVerifyIdentifier}
         />
       )}
 

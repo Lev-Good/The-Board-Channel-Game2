@@ -8,7 +8,7 @@ import { ChannelConfig } from './types/game';
 export const CHANNEL_DEFAULTS: ChannelConfig = {
   name: 'ערוץ הלוח',
   tagline: 'תוכן מרתק, סרטונים מעניינים ועדכונים חמים',
-  joinUrl: '',
+  joinUrl: 'https://haluach.clickgodev.com',
   ctaLabel: 'הצטרפו לערוץ הלוח',
   customLogoDataUrl: null,
 };

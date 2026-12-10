@@ -3,16 +3,27 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Coins,
+  ExternalLink,
+  Gift,
   Lock,
+  LogOut,
   Music,
   Play,
+  RefreshCw,
   Settings,
   Sparkles,
   Trophy,
+  Video,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { ACHIEVEMENTS_LIST, ChannelConfig, GAME_STAGES, HighScores, PlayerProgression } from '../types/game';
+import {
+  HALUACH_CHANNEL_URL,
+  HaluachUserProfile,
+  VIDEO_BONUS_COINS,
+  VIDEOS_PER_BONUS,
+} from '../utils/haluachApi';
 import { ChannelLogo } from './ChannelLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -20,6 +31,10 @@ interface TitleOverlayProps {
   channelConfig: ChannelConfig;
   highScores: HighScores;
   progression: PlayerProgression;
+  haluachUser: HaluachUserProfile | null;
+  isClaimingBonus: boolean;
+  isRefreshingUser: boolean;
+  bonusNotice: string | null;
   isMuted: boolean;
   isMusicMuted: boolean;
   onStartGame: () => void;
@@ -29,12 +44,19 @@ interface TitleOverlayProps {
   onOpenSettings: () => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
+  onClaimVideoBonus: () => void;
+  onRefreshHaluachUser: () => void;
+  onLogoutHaluachUser: () => void;
 }
 
 export function TitleOverlay({
   channelConfig,
   highScores,
   progression,
+  haluachUser,
+  isClaimingBonus,
+  isRefreshingUser,
+  bonusNotice,
   isMuted,
   isMusicMuted,
   onStartGame,
@@ -44,7 +66,15 @@ export function TitleOverlay({
   onOpenSettings,
   onToggleMute,
   onToggleMusic,
+  onClaimVideoBonus,
+  onRefreshHaluachUser,
+  onLogoutHaluachUser,
 }: TitleOverlayProps) {
+  const videosWatched = haluachUser?.videos_watched ?? 0;
+  const availableBonuses = haluachUser?.available_video_bonuses ?? 0;
+  const videosInCurrentTier = videosWatched % VIDEOS_PER_BONUS;
+  const videosProgressPct =
+    availableBonuses > 0 ? 100 : Math.round((videosInCurrentTier / VIDEOS_PER_BONUS) * 100);
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-between px-4 sm:px-8 safe-pt safe-pb bg-slate-950/20 overflow-y-auto">
       {/* Top Minimal Action Bar */}
@@ -117,6 +147,93 @@ export function TitleOverlay({
           <p className="mt-1.5 text-sm sm:text-base text-slate-600 max-w-md leading-relaxed">
             {channelConfig.tagline}
           </p>
+
+          {/* Connected Haluach Member & 5-Video Free Bonus Card */}
+          {haluachUser && (
+            <div className="mt-3.5 w-full rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 via-white to-amber-50 p-3 text-right shadow-sm">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 truncate">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="truncate">שלום, {haluachUser.display_name}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="inline-flex items-center gap-1 text-sky-700 shrink-0">
+                    <Video className="w-3.5 h-3.5" />
+                    <span className="font-mono-num">{videosWatched}</span> סרטונים
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onRefreshHaluachUser}
+                    disabled={isRefreshingUser}
+                    title="רענן נתוני צפייה מערוץ הלוח"
+                    className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingUser ? 'animate-spin' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onLogoutHaluachUser}
+                    title="החלף משתמש"
+                    className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {availableBonuses > 0 ? (
+                <button
+                  type="button"
+                  onClick={onClaimVideoBonus}
+                  disabled={isClaimingBonus}
+                  className="mt-2.5 glossy-btn w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-emerald-500 to-amber-500 hover:from-emerald-600 hover:to-amber-600 disabled:opacity-60 text-white font-display font-bold text-xs sm:text-sm px-3 py-2 shadow-md border-b-2 border-emerald-700"
+                >
+                  <Gift className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isClaimingBonus
+                      ? 'מעדכן בונוס...'
+                      : `קבל +${VIDEO_BONUS_COINS} מטבעות בונוס חינם! (${availableBonuses} זמין)`}
+                  </span>
+                </button>
+              ) : (
+                <div className="mt-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                    <span>
+                      בונוס חינם (+{VIDEO_BONUS_COINS} מטבעות) כל {VIDEOS_PER_BONUS} סרטונים
+                    </span>
+                    <span className="font-mono-num text-sky-700">
+                      {videosInCurrentTier}/{VIDEOS_PER_BONUS}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-l from-sky-500 to-amber-500 transition-all duration-300"
+                      style={{ width: `${videosProgressPct}%` }}
+                    />
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>עוד {haluachUser.videos_for_next_bonus} סרטונים לבונוס הבא</span>
+                    <a
+                      href={HALUACH_CHANNEL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-sky-600 hover:text-sky-700"
+                    >
+                      <span>לצפייה בערוץ</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {bonusNotice && (
+                <div className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs font-bold text-emerald-700 text-center">
+                  {bonusNotice}
+                </div>
+              )}
+            </div>
+          )}
 
           {highScores.bestScore > 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-500">
