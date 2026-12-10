@@ -1,5 +1,5 @@
-const SUPABASE_URL = 'https://johhtdinomsnpjolxmmw.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_dglOACWm1A90DAlBnDe8eQ_nk7Dx_KI';
+const SUPABASE_URL = 'https://kbbhblysqkxcsbxwtoif.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Kj1n_Y3ZDJjMP_V04_LdFQ_YfIxUq1S';
 const SAVED_USER_KEY = 'arutz_haluach_verified_uid_v1';
 
 export const HALUACH_CHANNEL_URL = 'https://haluach.clickgodev.com';
